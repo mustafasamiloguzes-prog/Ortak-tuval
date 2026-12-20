@@ -511,12 +511,14 @@
         // Uygulama Durumu
         let userNickname = '';
         let currentRoomCode = null;
+        let currentRoomRole = 'host'; // 'host' | 'guest'
         let currentRoomMode = 'free'; // 'free' | 'game'
         let currentPageId = 'page_1';
         let roomPages = [{ id: 'page_1', name: 'Sayfa 1', order: 1, bgImage: null }];
         let unsubscribeStrokes = null;
         let unsubscribePages = null;
         let unsubscribePlayers = null;
+        let unsubscribeRoomMeta = null;
         let roomPlayers = [];
 
         // Çizim Durumu
@@ -563,6 +565,7 @@
         const nameNouns = ['Ressam', 'Kedi', 'Fırça', 'Tilki', 'Kalem', 'Panda', 'Yıldız', 'Ejderha', 'Astronot', 'Penguen'];
 
         // DOM Elemanları
+        const toastContainer = document.getElementById('toastContainer');
         const lobbyOverlay = document.getElementById('lobbyOverlay');
         const invitedBadge = document.getElementById('invitedBadge');
         const nicknameInput = document.getElementById('nicknameInput');
@@ -666,10 +669,179 @@
         const confirmClearBtn = document.getElementById('confirmClearBtn');
 
         // =========================================================
-        // YARDIMCI FONKSİYONLAR
+        // ODA OLUŞTURMA & KATILMA (HOST / GUEST)
         // =========================================================
+        async function enterRoom(code, role = 'host') {
+            currentRoomCode = code.toUpperCase();
+            currentRoomRole = role;
+            displayRoomCode.textContent = currentRoomCode;
+            shareModalCode.textContent = currentRoomCode;
+            waitingRoomCode.textContent = currentRoomCode;
+            lobbyOverlay.classList.add('hidden');
+            waitingRoomOverlay.classList.remove('hidden');
+            currentPageId = 'page_1';
+            roomPages = [{ id: 'page_1', name: 'Sayfa 1', order: 1, bgImage: null }];
+            roomPlayers = [{ id: userId, name: userNickname || 'Oyuncu', role: currentRoomRole }];
+            renderWaitingPlayers();
+            allStrokes = [];
+            renderPageTabs();
+            resizeCanvas();
+
+            // Guest ise başlatma yetkisi Host'tadır (bilgi metni göster)
+            if (currentRoomRole === 'guest') {
+                enterCanvasBtnText.textContent = 'Host Başlatıyor (İstersen Gir)';
+            } else {
+                setRoomModeUI(currentRoomMode);
+            }
+
+            if (db && currentUser) {
+                try {
+                    const roomMetaRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_meta`, 'info');
+                    if (currentRoomRole === 'host') {
+                        await setDoc(roomMetaRef, {
+                            hostId: userId,
+                            hostName: userNickname || 'Host',
+                            mode: currentRoomMode,
+                            started: false,
+                            updatedAt: Date.now()
+                        }, { merge: true });
+                    } else {
+                        const metaSnap = await getDoc(roomMetaRef);
+                        if (!metaSnap.exists()) {
+                            showToast('Oda bulunamadı, yine de misafir olarak bağlandın.', 'info');
+                        }
+                    }
+
+                    const page1Ref = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_pages`, 'page_1');
+                    const snap = await getDoc(page1Ref);
+                    if (!snap.exists()) {
+                        await setDoc(page1Ref, { name: 'Sayfa 1', order: 1, bgImage: null, createdAt: Date.now() });
+                    }
+                    const playerRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`, userId);
+                    await setDoc(playerRef, {
+                        name: userNickname || 'Oyuncu',
+                        role: currentRoomRole,
+                        joinedAt: Date.now()
+                    });
+                    subscribeToRoomMeta();
+                    subscribeToPlayers();
+                    subscribeToPages();
+                    subscribeToPageStrokes(currentPageId);
+                    connectionStatusText.textContent = 'Canlı Senkron';
+                } catch (err) {
+                    console.error('Oda abonelik hatası:', err);
+                    connectionStatusText.textContent = 'Yerel Mod';
+                }
+            }
+            const roleLabel = currentRoomRole === 'host' ? 'Host (Kurucu)' : 'Guest (Misafir)';
+            showToast(`"${currentRoomCode}" odasına ${roleLabel} olarak katıldın!`, 'success');
+        }
+
+        function updateRoleUI() {
+            const isHost = currentRoomRole === 'host';
+            modeFreeBtn.disabled = !isHost;
+            modeGameBtn.disabled = !isHost;
+            modeFreeBtn.classList.toggle('opacity-70', !isHost);
+            modeFreeBtn.classList.toggle('cursor-not-allowed', !isHost);
+            modeGameBtn.classList.toggle('opacity-70', !isHost);
+            modeGameBtn.classList.toggle('cursor-not-allowed', !isHost);
+
+            if (isHost) {
+                setRoomModeUI(currentRoomMode);
+            } else {
+                enterCanvasBtnText.textContent = 'Host Başlatması Bekleniyor...';
+            }
+        }
+
+        async function transferHost(newHostId, newHostName) {
+            if (currentRoomRole !== 'host' || !newHostId || newHostId === userId) return;
+            if (!db || !currentUser || !currentRoomCode) return;
+            try {
+                const roomMetaRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_meta`, 'info');
+                await setDoc(roomMetaRef, {
+                    hostId: newHostId,
+                    hostName: newHostName || 'Host',
+                    updatedAt: Date.now()
+                }, { merge: true });
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`, newHostId), { role: 'host' }, { merge: true });
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`, userId), { role: 'guest' }, { merge: true });
+                showToast(`Hostluk "${newHostName}" adlı oyuncuya devredildi!`, 'success');
+            } catch (err) {
+                console.error('Host devir hatası:', err);
+                showToast('Hostluk devredilemedi.', 'error');
+            }
+        }
+
+        function renderWaitingPlayers() {
+            if (!waitingPlayersList || !waitingPlayerCount) return;
+            waitingPlayerCount.textContent = `${roomPlayers.length} oyuncu`;
+            waitingPlayersList.innerHTML = '';
+            roomPlayers.forEach(player => {
+                const isPlayerHost = player.role === 'host';
+                const isMe = player.id === userId;
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-7 h-7 rounded-lg ${isPlayerHost ? 'bg-amber-100 text-amber-600' : 'bg-slate-100 text-slate-600'} flex items-center justify-center text-xs shrink-0">
+                            <i class="fa-solid ${isPlayerHost ? 'fa-crown' : 'fa-user'}"></i>
+                        </span>
+                        <span class="text-xs font-bold text-slate-800 truncate">${player.name || 'Oyuncu'}${isMe ? ' (Sen)' : ''}</span>
+                        <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${isPlayerHost ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'} shrink-0">
+                            ${isPlayerHost ? 'Host' : 'Guest'}
+                        </span>
+                    </div>
+                `;
+                if (currentRoomRole === 'host' && !isMe) {
+                    const transferBtn = document.createElement('button');
+                    transferBtn.type = 'button';
+                    transferBtn.className = 'px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold transition shrink-0 active:scale-95';
+                    transferBtn.innerHTML = '<i class="fa-solid fa-crown mr-1"></i>Devret';
+                    transferBtn.addEventListener('click', () => transferHost(player.id, player.name));
+                    row.appendChild(transferBtn);
+                }
+                waitingPlayersList.appendChild(row);
+            });
+        }
+
+        function subscribeToRoomMeta() {
+            if (unsubscribeRoomMeta) unsubscribeRoomMeta();
+            const roomMetaRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_meta`, 'info');
+            unsubscribeRoomMeta = onSnapshot(roomMetaRef, (snap) => {
+                if (!snap.exists()) return;
+                const data = snap.data();
+
+                // Host değişimini senkronize et
+                if (data.hostId) {
+                    const wasHost = currentRoomRole === 'host';
+                    currentRoomRole = data.hostId === userId ? 'host' : 'guest';
+                    updateRoleUI();
+                    renderWaitingPlayers();
+                    if (!wasHost && currentRoomRole === 'host') {
+                        showToast('Artık odanın yeni Host\'u sensin! 👑', 'success');
+                    } else if (wasHost && currentRoomRole === 'guest') {
+                        showToast(`Hostluk ${data.hostName || 'başka oyuncuya'} devredildi.`, 'info');
+                    }
+                }
+
+                if (data.mode && data.mode !== currentRoomMode) {
+                    setRoomModeUI(data.mode);
+                }
+                // Host oyunu/tuvali başlattıysa Guest otomatik geçsin
+                if (data.started && !waitingRoomOverlay.classList.contains('hidden')) {
+                    waitingRoomOverlay.classList.add('hidden');
+                    resizeCanvas();
+                    if (data.mode === 'game') {
+                        showToast('Host Çizim Oyununu başlattı!', 'info');
+                    } else {
+                        showToast('Host çizimi başlattı!', 'info');
+                    }
+                }
+            }, (err) => console.error('Oda meta dinleme hatası:', err));
+        }
+
         function showToast(message, type = 'info') {
-            const container = document.getElementById('toastContainer');
+            if (!toastContainer) return;
             const el = document.createElement('div');
             const colors = {
                 success: 'bg-emerald-600 text-white',
@@ -678,15 +850,17 @@
             };
             el.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-2xl shadow-xl text-xs font-bold flex items-center gap-2 transition-all duration-300 opacity-0 -translate-y-2`;
             el.textContent = message;
-            container.appendChild(el);
-            requestAnimationFrame(() => el.classList.remove('opacity-0', '-translate-y-2'));
+            toastContainer.appendChild(el);
+            requestAnimationFrame(() => {
+                el.classList.remove('opacity-0', '-translate-y-2');
+            });
             setTimeout(() => {
                 el.classList.add('opacity-0', '-translate-y-2');
                 setTimeout(() => el.remove(), 300);
             }, 2600);
         }
 
-        function copyTextSafe(text, successMsg) {
+        function copyTextSafe(text, successMsg = 'Kopyalandı!') {
             try {
                 const ta = document.createElement('textarea');
                 ta.value = text;
@@ -696,9 +870,44 @@
                 ta.select();
                 document.execCommand('copy');
                 document.body.removeChild(ta);
-                showToast(successMsg || 'Kopyalandı!', 'success');
-            } catch (err) {
-                showToast('Kopyalama başarısız oldu.', 'error');
+                showToast(successMsg, 'success');
+            } catch (_) {
+                showToast('Kopyalanamadı.', 'error');
+            }
+        }
+
+        async function cleanupRoomListeners() {
+            const roomCodeToLeave = currentRoomCode;
+            const leavingAsHost = currentRoomRole === 'host';
+            const remainingPlayers = roomPlayers.filter(p => p.id !== userId);
+
+            if (unsubscribeStrokes) { unsubscribeStrokes(); unsubscribeStrokes = null; }
+            if (unsubscribePages) { unsubscribePages(); unsubscribePages = null; }
+            if (unsubscribePlayers) { unsubscribePlayers(); unsubscribePlayers = null; }
+            if (unsubscribeRoomMeta) { unsubscribeRoomMeta(); unsubscribeRoomMeta = null; }
+            clearInterval(gameTimerInterval);
+            activeGameBanner.classList.add('hidden');
+            activeGameBanner.classList.remove('flex');
+
+            if (db && currentUser && roomCodeToLeave) {
+                try {
+                    // Çıkan oyuncuyu listeden sil
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCodeToLeave}_players`, userId));
+                    // Host çıktıysa ve odada başka oyuncu varsa otomatik devret
+                    if (leavingAsHost && remainingPlayers.length > 0) {
+                        const nextHost = remainingPlayers[0];
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCodeToLeave}_meta`, 'info'), {
+                            hostId: nextHost.id,
+                            hostName: nextHost.name || 'Oyuncu',
+                            updatedAt: Date.now()
+                        }, { merge: true });
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCodeToLeave}_players`, nextHost.id), {
+                            role: 'host'
+                        }, { merge: true });
+                    }
+                } catch (err) {
+                    console.error('Odadan ayrılma/host devir hatası:', err);
+                }
             }
         }
 
@@ -774,55 +983,6 @@
         // =========================================================
         // ODA OLUŞTURMA & KATILMA
         // =========================================================
-        async function enterRoom(code) {
-            currentRoomCode = code.toUpperCase();
-            displayRoomCode.textContent = currentRoomCode;
-            shareModalCode.textContent = currentRoomCode;
-            waitingRoomCode.textContent = currentRoomCode;
-            lobbyOverlay.classList.add('hidden');
-            waitingRoomOverlay.classList.remove('hidden');
-            currentPageId = 'page_1';
-            roomPages = [{ id: 'page_1', name: 'Sayfa 1', order: 1, bgImage: null }];
-            roomPlayers = [{ id: userId, name: userNickname || 'Oyuncu' }];
-            renderWaitingPlayers();
-            allStrokes = [];
-            renderPageTabs();
-            resizeCanvas();
-
-            if (db && currentUser) {
-                try {
-                    const page1Ref = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_pages`, 'page_1');
-                    const snap = await getDoc(page1Ref);
-                    if (!snap.exists()) {
-                        await setDoc(page1Ref, { name: 'Sayfa 1', order: 1, bgImage: null, createdAt: Date.now() });
-                    }
-                    const playerRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`, userId);
-                    await setDoc(playerRef, { name: userNickname || 'Oyuncu', joinedAt: Date.now() });
-                    subscribeToPlayers();
-                    subscribeToPages();
-                    subscribeToPageStrokes(currentPageId);
-                    connectionStatusText.textContent = 'Canlı Senkron';
-                } catch (err) {
-                    console.error('Oda abonelik hatası:', err);
-                    connectionStatusText.textContent = 'Yerel Mod';
-                }
-            }
-            showToast(`"${currentRoomCode}" odasına katıldın!`, 'success');
-        }
-
-        function renderWaitingPlayers() {
-            waitingPlayerCount.textContent = `${roomPlayers.length} oyuncu`;
-            waitingPlayersList.innerHTML = roomPlayers.map(p => `
-                <div class="flex items-center justify-between bg-white border border-slate-200 px-3 py-2 rounded-xl">
-                    <div class="flex items-center gap-2.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                        <span class="text-sm font-bold text-slate-800">${p.name || 'Oyuncu'}</span>
-                    </div>
-                    ${p.id === userId ? '<span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">Sen</span>' : '<span class="text-[10px] font-bold text-emerald-600">Hazır</span>'}
-                </div>
-            `).join('');
-        }
-
         function subscribeToPlayers() {
             if (unsubscribePlayers) unsubscribePlayers();
             const colRef = collection(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`);
@@ -835,15 +995,6 @@
                     renderWaitingPlayers();
                 }
             }, (err) => console.error('Oyuncu dinleme hatası:', err));
-        }
-
-        function cleanupRoomListeners() {
-            if (unsubscribeStrokes) { unsubscribeStrokes(); unsubscribeStrokes = null; }
-            if (unsubscribePages) { unsubscribePages(); unsubscribePages = null; }
-            if (unsubscribePlayers) { unsubscribePlayers(); unsubscribePlayers = null; }
-            clearInterval(gameTimerInterval);
-            activeGameBanner.classList.add('hidden');
-            activeGameBanner.classList.remove('flex');
         }
 
         function subscribeToPages() {
@@ -1284,7 +1435,7 @@
             const name = validateNickname();
             if (!name) return;
             userNickname = name;
-            enterRoom(generateRoomCode());
+            enterRoom(generateRoomCode(), 'host');
         });
 
         joinRoomBtn.addEventListener('click', () => {
@@ -1297,7 +1448,7 @@
                 return;
             }
             userNickname = name;
-            enterRoom(code);
+            enterRoom(code, 'guest');
         });
 
         roomCodeInput.addEventListener('input', (e) => {
@@ -1327,22 +1478,51 @@
             if (mode === 'free') {
                 modeFreeBtn.className = 'p-3 rounded-2xl border-2 border-indigo-500 bg-indigo-50 text-left transition active:scale-[0.98]';
                 modeGameBtn.className = 'p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-300 text-left transition active:scale-[0.98]';
-                enterCanvasBtnText.textContent = 'Ortak Tuvale Başla!';
+                enterCanvasBtnText.textContent = currentRoomRole === 'host' ? 'Ortak Tuvale Başla!' : 'Tuvale Katıl!';
                 switchModeLabel.textContent = 'Ortak Tuval';
             } else {
                 modeFreeBtn.className = 'p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300 text-left transition active:scale-[0.98]';
                 modeGameBtn.className = 'p-3 rounded-2xl border-2 border-amber-500 bg-amber-50 text-left transition active:scale-[0.98]';
-                enterCanvasBtnText.textContent = 'Çizim Oyununa Başla!';
+                enterCanvasBtnText.textContent = currentRoomRole === 'host' ? 'Çizim Oyununa Başla!' : 'Oyuna Katıl!';
                 switchModeLabel.textContent = 'Çizim Oyunu';
             }
         }
 
-        modeFreeBtn.addEventListener('click', () => setRoomModeUI('free'));
-        modeGameBtn.addEventListener('click', () => setRoomModeUI('game'));
+        async function syncRoomMeta(updates) {
+            if (!db || !currentUser || !currentRoomCode) return;
+            try {
+                const roomMetaRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_meta`, 'info');
+                await setDoc(roomMetaRef, { ...updates, updatedAt: Date.now() }, { merge: true });
+            } catch (err) {
+                console.error('Oda meta güncelleme hatası:', err);
+            }
+        }
 
-        enterCanvasBtn.addEventListener('click', () => {
+        modeFreeBtn.addEventListener('click', () => {
+            if (currentRoomRole !== 'host') {
+                showToast('Modu yalnızca Host değiştirebilir.', 'info');
+                return;
+            }
+            setRoomModeUI('free');
+            syncRoomMeta({ mode: 'free' });
+        });
+        modeGameBtn.addEventListener('click', () => {
+            if (currentRoomRole !== 'host') {
+                showToast('Modu yalnızca Host değiştirebilir.', 'info');
+                return;
+            }
+            setRoomModeUI('game');
+            syncRoomMeta({ mode: 'game' });
+        });
+
+        enterCanvasBtn.addEventListener('click', async () => {
+            if (currentRoomRole !== 'host') {
+                showToast('Oyunu/tuvali yalnızca Host başlatabilir.', 'info');
+                return;
+            }
             waitingRoomOverlay.classList.add('hidden');
             resizeCanvas();
+            await syncRoomMeta({ started: true, mode: currentRoomMode });
             if (currentRoomMode === 'game') {
                 gameModal.classList.remove('hidden');
                 generateAIPrompt();
