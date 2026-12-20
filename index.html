@@ -1,1853 +1,1241 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Ortak Tuval - Çok Oyunculu Çizim & AI Oyunu</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- Inter Font -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            overscroll-behavior: none;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-        canvas {
-            touch-action: none;
-            display: block;
-        }
-        .tool-btn.active {
-            background-color: #4f46e5;
-            color: #ffffff;
-            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
-        }
-        .color-btn.active {
-            transform: scale(1.18);
-            box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #4f46e5;
-        }
-        /* Özel ince kaydırma çubuğu */
-        ::-webkit-scrollbar {
-            height: 5px;
-            width: 5px;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 9999px;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ortak Tuval — Çok Oyunculu Çizim &amp; AI Oyunu</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Overlay Screens */
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 70%);
+      z-index: 50;
+      overflow-y: auto;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: rgba(30, 41, 59, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    h1, h2, h3 { margin: 0 0 8px; }
+    p { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+
+    .row { display: flex; gap: 8px; align-items: center; }
+    .col { display: flex; flex-direction: column; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+
+    button {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+    button:hover { background: #162238; }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border: none;
+      color: #fff;
+    }
+    .btn-success { background: var(--ok); border: none; color: #052e16; }
+    .btn-danger { background: var(--danger); border: none; color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .badge.ok { background: rgba(34, 197, 94, 0.16); color: #86efac; border-color: rgba(34, 197, 94, 0.35); }
+    .badge.warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+
+    .invite-banner {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #bbf7d0;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .player-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; }
+    .player-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+
+    .mode-choice {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 8px 0 14px;
+    }
+    .mode-btn {
+      text-align: left;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--panel-2);
+      border: 2px solid var(--border);
+    }
+    .mode-btn.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    /* App Layout */
+    #appShell {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      font-size: 12px;
+      border-radius: 9px;
+      white-space: nowrap;
+    }
+    .tab-btn.active { background: var(--accent); color: #082f49; border-color: transparent; }
+
+    .game-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: rgba(99, 102, 241, 0.18);
+      border-bottom: 1px solid rgba(99, 102, 241, 0.4);
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+
+    .canvas-area {
+      position: relative;
+      flex: 1;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .live-drawer {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      pointer-events: none;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    .stroke-tooltip {
+      position: fixed;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      font-size: 12px;
+      pointer-events: none;
+      z-index: 80;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    footer.toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      overflow-x: auto;
+    }
+
+    .tool-btn.active { background: var(--accent); color: #082f49; border-color: transparent; }
+
+    .palette { display: flex; gap: 5px; align-items: center; }
+    .swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      padding: 0;
+    }
+    .swatch.active { transform: scale(1.18); border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+
+    /* Modals & Toasts */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 70;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      max-height: 85vh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .gallery-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      font-size: 12px;
+    }
+    .gallery-item img { width: 100%; height: 100px; object-fit: cover; background: #fff; display: block; }
+    .gallery-item .meta { padding: 8px; }
+
+    .toast-wrap {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 90;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 9px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--border);
+      color: #fff;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+  </style>
 </head>
-<body class="bg-slate-100 text-slate-800 h-screen w-screen overflow-hidden flex flex-col">
+<body>
 
-    <!-- Bildirim (Toast) Alanı -->
-    <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+  <!-- LOBBY SCREEN -->
+  <section id="lobbyScreen" class="screen">
+    <div class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <span class="badge">Ortak Tuval</span>
+        <span id="connBadge" class="badge warn">Bağlanıyor...</span>
+      </div>
+      <h2>Arkadaşlarınla Aynı Tuvalde Çiz</h2>
+      <p>İsmini gir, yeni oda kur veya arkadaşının davet kodunu yazarak katıl.</p>
 
-    <!-- Çizgi Sahibi Bilgi Balonu (Tooltip) -->
-    <div id="strokeTooltip" class="hidden fixed z-40 pointer-events-none bg-slate-900/90 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-xl flex items-center gap-2 backdrop-blur-sm">
-        <span id="strokeTooltipDot" class="w-2.5 h-2.5 rounded-full"></span>
-        <span id="strokeTooltipName">İsim</span>
+      <div id="inviteBanner" class="invite-banner hidden"></div>
+
+      <div class="col">
+        <div>
+          <label for="nicknameInput">Kullanıcı İsmi</label>
+          <div class="row">
+            <input id="nicknameInput" type="text" maxlength="20" placeholder="Örn: Şamil" />
+            <button id="randomNameBtn" type="button" class="btn-sm">🎲 Rastgele</button>
+          </div>
+        </div>
+
+        <button id="createRoomBtn" type="button" class="btn-primary">Yeni Oda Oluştur (Host)</button>
+
+        <div class="row">
+          <input id="roomCodeInput" type="text" maxlength="6" placeholder="Oda Kodu (Örn: A4K9P)" style="text-transform: uppercase;" />
+          <button id="joinRoomBtn" type="button">Odaya Katıl (Guest)</button>
+        </div>
+      </div>
     </div>
+  </section>
 
-    <!-- ========================================================= -->
-    <!-- LOBİ / GİRİŞ EKRANI -->
-    <!-- ========================================================= -->
-    <div id="lobbyOverlay" class="fixed inset-0 z-50 bg-gradient-to-br from-indigo-600 via-purple-600 to-fuchsia-500 flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-8 my-auto border border-white/40">
-            <!-- Logo & Başlık -->
-            <div class="text-center mb-6">
-                <div class="w-16 h-16 bg-gradient-to-tr from-indigo-600 to-fuchsia-500 text-white rounded-2xl flex items-center justify-center mx-auto mb-3 text-3xl shadow-lg shadow-indigo-500/30">
-                    <i class="fa-solid fa-palette"></i>
-                </div>
-                <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Ortak Tuval</h1>
-                <p class="text-sm text-slate-500 mt-1">Arkadaşlarınla aynı anda çiz, AI ile yarış!</p>
-            </div>
+  <!-- WAITING ROOM SCREEN -->
+  <section id="waitingScreen" class="screen hidden">
+    <div class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <span class="badge ok">Bekleme Odası</span>
+        <span id="waitingRoleBadge" class="badge">Host</span>
+      </div>
+      <h2>Oda: <span id="waitingRoomCode" style="color: var(--accent);">-----</span></h2>
+      <p>Kodu veya davet linkini paylaş. Oyuncular gelince modu seçip başlat.</p>
 
-            <!-- Davet Edildi Rozeti -->
-            <div id="invitedBadge" class="hidden mb-4 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold px-3.5 py-2.5 rounded-2xl flex items-center gap-2">
-                <i class="fa-solid fa-envelope-open-text text-emerald-500 text-sm"></i>
-                <span>Odaya davet edildin! İsmini gir ve katıl.</span>
-            </div>
+      <div class="row" style="margin-bottom: 12px; flex-wrap: wrap;">
+        <button id="copyCodeBtn" type="button" class="btn-sm">Kodu Kopyala</button>
+        <button id="copyInviteBtn" type="button" class="btn-sm">Davet Linki Kopyala</button>
+        <button id="shareNativeBtn" type="button" class="btn-sm">Paylaş</button>
+      </div>
 
-            <!-- Kullanıcı İsmi -->
-            <div class="mb-5">
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5 ml-1">Kullanıcı İsmin</label>
-                <div class="flex gap-2">
-                    <input id="nicknameInput" type="text" maxlength="18" placeholder="Örn: SanatçıKedi"
-                        class="flex-1 bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition">
-                    <button id="randomNameBtn" type="button" title="Rastgele İsim Oluştur"
-                        class="px-3.5 py-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shrink-0">
-                        <i class="fa-solid fa-dice text-sm"></i>
-                        <span class="hidden sm:inline">Rastgele</span>
-                    </button>
-                </div>
-            </div>
+      <label>Odadaki Oyuncular</label>
+      <div id="playerList" class="player-list"></div>
 
-            <!-- Yeni Oda Oluştur -->
-            <button id="createRoomBtn" type="button"
-                class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold text-sm shadow-lg shadow-indigo-500/30 transition flex items-center justify-center gap-2 active:scale-[0.98] mb-5">
-                <i class="fa-solid fa-plus-circle"></i>
-                <span>Yeni Oda Oluştur</span>
-            </button>
+      <label>Oda Modu (Host Seçer)</label>
+      <div class="mode-choice">
+        <button id="modeFreeBtn" type="button" class="mode-btn active">
+          <strong>🎨 Ortak Tuval</strong><br />
+          <span style="font-size: 12px; color: var(--muted);">Serbest birlikte çizim</span>
+        </button>
+        <button id="modeGameBtn" type="button" class="mode-btn">
+          <strong>🏆 AI Çizim Oyunu</strong><br />
+          <span style="font-size: 12px; color: var(--muted);">Konulu, süreli yarışma</span>
+        </button>
+      </div>
 
-            <div class="flex items-center gap-3 mb-5">
-                <div class="h-px bg-slate-200 flex-1"></div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">veya kod ile katıl</span>
-                <div class="h-px bg-slate-200 flex-1"></div>
-            </div>
-
-            <!-- Kod ile Katıl -->
-            <div class="flex gap-2">
-                <input id="roomCodeInput" type="text" maxlength="6" placeholder="ODA KODU"
-                    class="flex-1 bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 rounded-2xl px-4 py-3 text-sm font-extrabold uppercase tracking-widest text-center text-slate-800 outline-none transition">
-                <button id="joinRoomBtn" type="button"
-                    class="px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-md transition active:scale-95 shrink-0">
-                    Katıl
-                </button>
-            </div>
-
-            <!-- Bağlantı Durumu -->
-            <p id="lobbyStatusText" class="text-[11px] text-center text-slate-400 mt-5 font-medium flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-spinner fa-spin"></i> Sunucuya bağlanılıyor...
-            </p>
-        </div>
+      <div class="row">
+        <button id="leaveWaitingBtn" type="button" style="flex: 1;">Odadan Ayrıl</button>
+        <button id="startSessionBtn" type="button" class="btn-success" style="flex: 2;">Başlat</button>
+      </div>
     </div>
+  </section>
 
-    <!-- ========================================================= -->
-    <!-- BEKLEME ODASI (OYUNCULARI GÖRME & KOD PAYLAŞMA) -->
-    <!-- ========================================================= -->
-    <div id="waitingRoomOverlay" class="hidden fixed inset-0 z-40 bg-gradient-to-br from-slate-900/95 via-indigo-950/95 to-purple-950/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-7 my-auto">
-            <div class="flex items-center justify-between mb-4">
-                <div>
-                    <h2 class="text-xl font-black text-slate-900">Bekleme Odası</h2>
-                    <p class="text-xs text-slate-500">Arkadaşlarını davet et, hazır olunca başla!</p>
-                </div>
-                <button id="waitingLeaveBtn" type="button" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center transition" title="Odadan Çık">
-                    <i class="fa-solid fa-right-from-bracket text-sm"></i>
-                </button>
-            </div>
-
-            <!-- Oda Kodu & Paylaşım -->
-            <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 text-center mb-4">
-                <span class="text-[10px] font-extrabold uppercase tracking-widest text-indigo-500 block mb-1">Oda Kodu</span>
-                <div id="waitingRoomCode" class="text-3xl font-black tracking-[0.2em] text-indigo-700 mb-3">-----</div>
-                <div class="flex gap-2">
-                    <button id="waitingCopyCodeBtn" type="button" class="flex-1 py-2 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center gap-1.5 transition">
-                        <i class="fa-regular fa-copy"></i> Kodu Kopyala
-                    </button>
-                    <button id="waitingShareLinkBtn" type="button" class="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
-                        <i class="fa-solid fa-share-nodes"></i> Paylaş
-                    </button>
-                </div>
-            </div>
-
-            <!-- Odadaki Oyuncular -->
-            <div class="mb-5">
-                <div class="flex items-center justify-between mb-2 px-1">
-                    <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Odadaki Oyuncular</span>
-                    <span id="waitingPlayerCount" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">1 oyuncu</span>
-                </div>
-                <div id="waitingPlayersList" class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2 max-h-44 overflow-y-auto">
-                    <!-- Dinamik oyuncu listesi -->
-                </div>
-            </div>
-
-            <!-- Mod Seçimi (Ortak Tuval vs Çizim Yarışması) -->
-            <div class="mb-5">
-                <span class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2 px-1">Mod Seçimi</span>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button id="modeFreeBtn" type="button" class="p-3 rounded-2xl border-2 border-indigo-500 bg-indigo-50 text-left transition active:scale-[0.98]">
-                        <div class="flex items-center gap-2 mb-1">
-                            <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs"><i class="fa-solid fa-paintbrush"></i></span>
-                            <span class="text-xs font-extrabold text-slate-900">Ortak Tuval</span>
-                        </div>
-                        <p class="text-[10px] text-slate-500 leading-tight">Aynı tuvalde birlikte serbest çizim yap.</p>
-                    </button>
-                    <button id="modeGameBtn" type="button" class="p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-300 text-left transition active:scale-[0.98]">
-                        <div class="flex items-center gap-2 mb-1">
-                            <span class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs"><i class="fa-solid fa-trophy"></i></span>
-                            <span class="text-xs font-extrabold text-slate-900">Çizim Oyunu</span>
-                        </div>
-                        <p class="text-[10px] text-slate-500 leading-tight">AI konu versin, süreli yarış ve puan al!</p>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Başlat Butonu -->
-            <button id="enterCanvasBtn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold text-sm shadow-lg shadow-emerald-500/30 flex items-center justify-center gap-2 transition active:scale-[0.98]">
-                <i class="fa-solid fa-play"></i>
-                <span id="enterCanvasBtnText">Ortak Tuvale Başla!</span>
-            </button>
-        </div>
-    </div>
-
-    <!-- ========================================================= -->
-    <!-- ANA UYGULAMA (ÜST ÇUBUK + SAYFALAR + TUVAL + ARAÇLAR) -->
-    <!-- ========================================================= -->
-
-    <!-- Üst Çubuk -->
-    <header class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shrink-0 z-20">
-        <div class="flex items-center gap-2.5 min-w-0">
-            <button id="leaveRoomBtn" title="Lobye Dön" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition active:scale-95 shrink-0">
-                <i class="fa-solid fa-arrow-left text-sm"></i>
-            </button>
-            <div class="hidden sm:flex items-center gap-2">
-                <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-fuchsia-500 text-white flex items-center justify-center text-sm shadow-sm">
-                    <i class="fa-solid fa-palette"></i>
-                </div>
-                <span class="font-extrabold text-slate-900 text-sm tracking-tight">Ortak Tuval</span>
-            </div>
-
-            <!-- Oda Kodu & Hızlı Butonlar -->
-            <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-xl pl-2.5 pr-1.5 py-1">
-                <span class="text-[10px] font-bold text-slate-400 uppercase hidden md:inline">Oda:</span>
-                <button id="roomCodeBadgeBtn" title="Oda Kodunu Kopyala" class="font-black tracking-widest text-indigo-700 hover:text-indigo-500 text-xs sm:text-sm transition active:scale-95">
-                    <span id="displayRoomCode">-----</span>
-                </button>
-                <button id="shareRoomBtn" title="Odayı Paylaş" class="px-2.5 h-7 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95">
-                    <i class="fa-solid fa-share-nodes text-[11px]"></i>
-                    <span class="hidden sm:inline">Paylaş</span>
-                </button>
-                <button id="openGameModalBtn" title="AI Çizim Yarışması" class="px-2.5 h-7 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95">
-                    <i class="fa-solid fa-trophy text-[11px]"></i>
-                    <span class="hidden sm:inline">Oyun</span>
-                </button>
-                <button id="openGalleryModalBtn" title="Oda Galerisi" class="px-2.5 h-7 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95">
-                    <i class="fa-solid fa-images text-[11px]"></i>
-                    <span class="hidden sm:inline">Galeri</span>
-                </button>
-                <button id="switchModeBtn" title="Modu Değiştir (Ortak Tuval / Çizim Oyunu)" class="px-2.5 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95">
-                    <i class="fa-solid fa-repeat text-[10px]"></i>
-                    <span id="switchModeLabel" class="hidden sm:inline">Ortak Tuval</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- Sağ Üst: Bağlantı Durumu & İndir/Temizle -->
-        <div class="flex items-center gap-2 shrink-0">
-            <span class="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span id="connectionStatusText">Hazır</span>
-            </span>
-            <button id="downloadBtn" title="PNG Olarak İndir" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-600 flex items-center justify-center transition active:scale-95">
-                <i class="fa-solid fa-download text-sm"></i>
-            </button>
-            <button id="clearCanvasBtn" title="Sayfayı Temizle" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center transition active:scale-95">
-                <i class="fa-solid fa-trash-can text-sm"></i>
-            </button>
-        </div>
+  <!-- MAIN CANVAS APP -->
+  <div id="appShell" class="hidden">
+    <header>
+      <div class="row" style="flex-wrap: wrap;">
+        <button id="headerRoomCodeBtn" type="button" class="btn-sm">Oda: <strong id="headerRoomCode">-----</strong></button>
+        <button id="headerShareBtn" type="button" class="btn-sm">Paylaş</button>
+        <button id="switchModeBtn" type="button" class="btn-sm badge">Mod: Ortak Tuval</button>
+        <span id="headerRoleBadge" class="badge">Guest</span>
+      </div>
+      <div class="row" style="flex-wrap: wrap;">
+        <button id="openGameBtn" type="button" class="btn-sm">Oyun Ayarı</button>
+        <button id="openGalleryBtn" type="button" class="btn-sm">Galeri</button>
+        <button id="backToWaitingBtn" type="button" class="btn-sm">Oda Ekranı</button>
+        <button id="exitRoomBtn" type="button" class="btn-sm btn-danger">Çık</button>
+      </div>
     </header>
 
-    <!-- Sayfa Sekmeleri Çubuğu -->
-    <div class="bg-slate-50 border-b border-slate-200 px-3 sm:px-5 py-1.5 flex items-center gap-2 overflow-x-auto shrink-0">
-        <div id="pageTabsContainer" class="flex items-center gap-1.5"></div>
-        <button id="addPageBtn" type="button" title="Yeni Sayfa Aç" class="px-2.5 py-1 rounded-lg bg-white border border-dashed border-indigo-300 hover:border-indigo-500 hover:bg-indigo-50 text-indigo-600 text-xs font-bold flex items-center gap-1 transition shrink-0">
-            <i class="fa-solid fa-plus text-[10px]"></i> Yeni Sayfa
-        </button>
+    <div id="tabsBar" class="tabs-bar">
+      <button id="addPageBtn" type="button" class="tab-btn">+ Sayfa</button>
     </div>
 
-    <!-- Aktif Oyun Bilgi Bandı -->
-    <div id="activeGameBanner" class="hidden bg-gradient-to-r from-amber-500 to-orange-500 text-white px-4 py-2 items-center justify-between gap-3 shrink-0 shadow-sm z-10">
-        <div class="flex items-center gap-2 min-w-0">
-            <i class="fa-solid fa-wand-magic-sparkles text-amber-100"></i>
-            <span class="text-xs font-bold uppercase tracking-wider text-amber-100 hidden sm:inline">Konu:</span>
-            <span id="activeGamePrompt" class="text-xs sm:text-sm font-black truncate">-</span>
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
-            <div class="bg-black/20 px-2.5 py-1 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5">
-                <i class="fa-regular fa-clock"></i>
-                <span id="gameTimerText">03:00</span>
-            </div>
-            <button id="finishAndScoreBtn" type="button" class="px-3 py-1 rounded-lg bg-white text-orange-600 hover:bg-amber-50 text-xs font-extrabold shadow-sm transition active:scale-95">
-                Bitir & Puanla
-            </button>
-        </div>
+    <div id="gameBanner" class="game-banner hidden">
+      <div>
+        <strong>Konu:</strong> <span id="gamePromptText">-</span>
+        <span id="gameDiffBadge" class="badge warn" style="margin-left: 6px;">Kolay</span>
+      </div>
+      <div class="row">
+        <strong id="gameTimerText">03:00</strong>
+        <button id="finishGameBtn" type="button" class="btn-sm btn-primary">Bitir &amp; Puanla</button>
+      </div>
     </div>
 
-    <!-- Çizim Tuvali Alanı -->
-    <main class="flex-1 p-2 sm:p-4 flex items-center justify-center overflow-hidden bg-slate-100 relative">
-        <div id="canvasWrapper" class="relative w-full h-full bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
-            <img id="canvasBgImage" alt="Arka Plan" class="hidden absolute inset-0 w-full h-full object-contain pointer-events-none select-none opacity-90" />
-            <canvas id="drawingCanvas" class="relative z-10 w-full h-full cursor-crosshair"></canvas>
+    <div class="canvas-area">
+      <canvas id="drawingCanvas"></canvas>
+      <div id="liveDrawerBadge" class="live-drawer hidden"></div>
+    </div>
 
-            <!-- Canlı Çizen Kişi Rozeti -->
-            <div id="activeDrawerBadge" class="hidden absolute top-3 left-3 z-20 bg-slate-900/85 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-2 backdrop-blur-sm pointer-events-none">
-                <span id="activeDrawerDot" class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>
-                <span id="activeDrawerText">Birisi çiziyor...</span>
-            </div>
-        </div>
-    </main>
+    <footer class="toolbar">
+      <button class="tool-btn active" data-tool="pen" type="button">Kalem</button>
+      <button class="tool-btn" data-tool="marker" type="button">Fosforlu</button>
+      <button class="tool-btn" data-tool="spray" type="button">Sprey</button>
+      <button class="tool-btn" data-tool="eraser" type="button">Silgi</button>
+      <button class="tool-btn" data-tool="inspect" type="button">Kim Çizdi?</button>
 
-    <!-- Alt Araç Çubuğu -->
-    <footer class="bg-white border-t border-slate-200 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0 z-20">
-        <!-- Kalemler & Araçlar -->
-        <div class="flex items-center gap-1.5">
-            <button id="brushToolBtn" type="button" title="Normal Fırça" class="tool-btn active w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition">
-                <i class="fa-solid fa-paintbrush text-sm"></i>
-            </button>
-            <button id="highlighterToolBtn" type="button" title="Fosforlu Kalem" class="tool-btn w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition">
-                <i class="fa-solid fa-highlighter text-sm"></i>
-            </button>
-            <button id="sprayToolBtn" type="button" title="Sprey Boya" class="tool-btn w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition">
-                <i class="fa-solid fa-spray-can text-sm"></i>
-            </button>
-            <button id="eraserToolBtn" type="button" title="Silgi" class="tool-btn w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition">
-                <i class="fa-solid fa-eraser text-sm"></i>
-            </button>
-            <button id="inspectToolBtn" type="button" title="Kim Çizdi? (İncele)" class="tool-btn w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition">
-                <i class="fa-solid fa-arrow-pointer text-sm"></i>
-            </button>
-            <div class="w-px h-6 bg-slate-200 mx-0.5"></div>
-            <button id="undoBtn" type="button" title="Geri Al (Ctrl+Z)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition active:scale-95">
-                <i class="fa-solid fa-rotate-left text-sm"></i>
-            </button>
-            <label for="imageUploadInput" title="Resim Ekle" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-600 flex items-center justify-center cursor-pointer transition">
-                <i class="fa-regular fa-image text-sm"></i>
-            </label>
-            <input id="imageUploadInput" type="file" accept="image/*" class="hidden" />
-        </div>
+      <div id="palette" class="palette"></div>
+      <input id="colorPicker" type="color" value="#0f172a" style="width: 34px; height: 30px; padding: 0; border: none; background: transparent;" />
 
-        <!-- Renk Paleti -->
-        <div class="flex items-center gap-1.5">
-            <button type="button" data-color="#0f172a" class="color-btn active w-6 h-6 rounded-full bg-slate-900 transition"></button>
-            <button type="button" data-color="#ef4444" class="color-btn w-6 h-6 rounded-full bg-red-500 transition"></button>
-            <button type="button" data-color="#f97316" class="color-btn w-6 h-6 rounded-full bg-orange-500 transition"></button>
-            <button type="button" data-color="#eab308" class="color-btn w-6 h-6 rounded-full bg-yellow-500 transition"></button>
-            <button type="button" data-color="#22c55e" class="color-btn w-6 h-6 rounded-full bg-green-500 transition"></button>
-            <button type="button" data-color="#3b82f6" class="color-btn w-6 h-6 rounded-full bg-blue-500 transition"></button>
-            <button type="button" data-color="#a855f7" class="color-btn w-6 h-6 rounded-full bg-purple-500 transition"></button>
-            <input id="customColorPicker" type="color" value="#0f172a" title="Özel Renk" class="w-7 h-7 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white" />
-        </div>
+      <input id="sizeSlider" type="range" min="2" max="36" value="5" style="width: 90px;" />
+      <span id="sizeLabel" style="font-size: 12px; min-width: 34px;">5px</span>
 
-        <!-- Fırça Kalınlığı -->
-        <div class="flex items-center gap-2">
-            <i class="fa-solid fa-circle text-[6px] text-slate-400"></i>
-            <input id="brushSizeSlider" type="range" min="2" max="36" value="6" class="w-24 sm:w-28 accent-indigo-600 cursor-pointer" />
-            <span id="brushSizeLabel" class="text-xs font-bold text-slate-600 w-5 text-center">6</span>
-        </div>
+      <button id="undoBtn" type="button" class="btn-sm">Geri Al</button>
+      <button id="uploadImgBtn" type="button" class="btn-sm">Resim</button>
+      <input id="imgInput" type="file" accept="image/*" class="hidden" />
+      <button id="saveGalleryBtn" type="button" class="btn-sm">Galeriye Kaydet</button>
+      <button id="clearCanvasBtn" type="button" class="btn-sm btn-danger">Temizle</button>
+      <button id="downloadBtn" type="button" class="btn-sm">PNG</button>
     </footer>
+  </div>
 
-    <!-- Paylaşım Modalı -->
-    <div id="shareModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 text-center">
-            <div class="flex items-center justify-between mb-3">
-                <h3 class="text-lg font-extrabold text-slate-900">Odayı Paylaş</h3>
-                <button id="closeShareModalBtn" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <p class="text-xs text-slate-500 mb-4">Bu kodu veya davet linkini arkadaşlarınla paylaş:</p>
-            <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 mb-4">
-                <span class="text-[10px] font-bold uppercase tracking-widest text-indigo-500 block mb-1">Oda Kodu</span>
-                <div id="shareModalCode" class="text-3xl font-black tracking-[0.2em] text-indigo-700">-----</div>
-            </div>
-            <div class="flex flex-col gap-2">
-                <button id="modalCopyCodeBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-2 transition">
-                    <i class="fa-regular fa-copy"></i> Kodu Kopyala
-                </button>
-                <button id="modalCopyLinkBtn" type="button" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
-                    <i class="fa-solid fa-link"></i> Davet Linkini Kopyala
-                </button>
-                <button id="modalNativeShareBtn" type="button" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
-                    <i class="fa-solid fa-share-nodes"></i> WhatsApp / SMS ile Paylaş
-                </button>
-            </div>
+  <!-- GAME MODAL -->
+  <div id="gameModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="row" style="justify-content: space-between;">
+        <h3>AI Çizim Yarışması</h3>
+        <button id="closeGameModalBtn" type="button" class="btn-sm">✕</button>
+      </div>
+      <p>Zorluk ve süreyi seç, yapay zekanın verdiği konuyu çiz ve bitince puanla.</p>
+
+      <div class="grid-2">
+        <div>
+          <label for="diffSelect">Zorluk</label>
+          <select id="diffSelect">
+            <option value="Kolay">Kolay</option>
+            <option value="Orta">Orta</option>
+            <option value="Zor">Zor</option>
+          </select>
         </div>
-    </div>
-
-    <!-- AI Çizim Yarışması Modalı -->
-    <div id="gameModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6">
-            <div class="flex items-center justify-between mb-4">
-                <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center text-xl">
-                        <i class="fa-solid fa-trophy"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-lg font-bold text-slate-900">AI Çizim Yarışması</h3>
-                        <p class="text-xs text-slate-500">Herkes kendi sayfasında çizer, AI puanlar!</p>
-                    </div>
-                </div>
-                <button id="closeGameModalBtn" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <!-- Rastgele Konu -->
-            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-4 flex items-center justify-between gap-2">
-                <div>
-                    <span class="block text-[11px] font-bold uppercase tracking-wider text-amber-600"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>AI Çizim Konusu</span>
-                    <span id="gamePromptPreview" class="text-base font-extrabold text-slate-800">Güneş gözlüklü kedi</span>
-                </div>
-                <button id="rollPromptBtn" class="px-3 py-2 rounded-xl bg-white border border-amber-300 hover:bg-amber-100 text-amber-700 text-xs font-bold shadow-xs transition active:scale-95 shrink-0 flex items-center gap-1.5">
-                    <i id="rollPromptIcon" class="fa-solid fa-wand-magic-sparkles"></i>
-                    <span id="rollPromptText">AI Konu Ver</span>
-                </button>
-            </div>
-
-            <!-- Zorluk Seçimi -->
-            <div class="mb-4">
-                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2 ml-1">Zorluk Seviyesi</label>
-                <div class="grid grid-cols-3 gap-2">
-                    <button type="button" data-diff="easy" class="diff-btn py-2 rounded-xl border border-emerald-500 bg-emerald-500 text-white text-xs font-bold shadow-sm transition">Kolay</button>
-                    <button type="button" data-diff="medium" class="diff-btn py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:border-amber-400 transition">Orta</button>
-                    <button type="button" data-diff="hard" class="diff-btn py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:border-rose-400 transition">Zor</button>
-                </div>
-            </div>
-
-            <!-- Süre Seçimi -->
-            <div class="mb-5">
-                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2 ml-1">Süre Seç</label>
-                <div class="grid grid-cols-4 gap-2">
-                    <button type="button" data-minutes="1" class="dur-btn py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:border-amber-400 transition">1 dk</button>
-                    <button type="button" data-minutes="3" class="dur-btn py-2 rounded-xl border border-amber-500 bg-amber-500 text-white text-xs font-bold shadow-sm transition">3 dk</button>
-                    <button type="button" data-minutes="5" class="dur-btn py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:border-amber-400 transition">5 dk</button>
-                    <button type="button" data-minutes="10" class="dur-btn py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:border-amber-400 transition">10 dk</button>
-                </div>
-            </div>
-
-            <button id="startGameBtn" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-sm shadow-lg shadow-amber-500/30 transition flex items-center justify-center gap-2 active:scale-[0.98]">
-                <i class="fa-solid fa-play"></i>
-                <span>Yarışmayı Başlat!</span>
-            </button>
+        <div>
+          <label for="durationSelect">Süre (Dakika)</label>
+          <select id="durationSelect">
+            <option value="1">1 Dakika</option>
+            <option value="3" selected>3 Dakika</option>
+            <option value="5">5 Dakika</option>
+            <option value="10">10 Dakika</option>
+          </select>
         </div>
-    </div>
+      </div>
 
-    <!-- AI Puanlama Sonuç Modalı -->
-    <div id="resultModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 text-center">
-            <div class="w-16 h-16 bg-gradient-to-tr from-amber-400 to-orange-500 text-white rounded-full flex items-center justify-center mx-auto mb-3 text-3xl shadow-lg">
-                <i class="fa-solid fa-star"></i>
-            </div>
-            <h3 class="text-xl font-extrabold text-slate-900 mb-1">Yapay Zeka Puanı</h3>
-            <p id="resultPromptLabel" class="text-xs font-semibold text-slate-400 mb-4">Konu: -</p>
-
-            <div id="resultLoading" class="py-6 flex flex-col items-center justify-center gap-3">
-                <i class="fa-solid fa-spinner fa-spin text-3xl text-indigo-500"></i>
-                <p class="text-sm font-semibold text-slate-600">AI çizimini inceliyor ve puanlıyor...</p>
-            </div>
-
-            <div id="resultContent" class="hidden">
-                <div class="text-5xl font-black text-indigo-600 mb-2"><span id="resultScore">0</span><span class="text-2xl text-slate-400">/100</span></div>
-                <p id="resultComment" class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-5 leading-relaxed"></p>
-                <div id="scoreboardList" class="text-left mb-5 space-y-2 max-h-40 overflow-y-auto"></div>
-            </div>
-
-            <button id="closeResultModalBtn" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition">Tamam</button>
+      <div style="margin-top: 12px;">
+        <label>Çizilecek Konu</label>
+        <div class="row">
+          <input id="promptInput" type="text" readonly />
+          <button id="generatePromptBtn" type="button" class="btn-sm">🎲 Yeni Konu</button>
         </div>
+      </div>
+
+      <div class="row" style="margin-top: 16px; justify-content: flex-end;">
+        <button id="startGameModalBtn" type="button" class="btn-success">Yarışmayı Başlat</button>
+      </div>
     </div>
+  </div>
 
-    <!-- Oda İçi Galeri Modalı -->
-    <div id="galleryModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-6 flex flex-col max-h-[85vh]">
-            <div class="flex items-center justify-between mb-4">
-                <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 bg-purple-100 text-purple-600 rounded-2xl flex items-center justify-center text-xl">
-                        <i class="fa-solid fa-images"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-lg font-bold text-slate-900">Oda Galerisi</h3>
-                        <p class="text-xs text-slate-500">Bu odaya özel kayıtlı çizimler (Yeni oda açınca sıfırlanır)</p>
-                    </div>
-                </div>
-                <button id="closeGalleryModalBtn" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <div class="flex items-center justify-between mb-3">
-                <span id="galleryCountLabel" class="text-xs font-bold text-slate-500">0 çizim kayıtlı</span>
-                <button id="saveToGalleryBtn" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95">
-                    <i class="fa-solid fa-floppy-disk"></i> Mevcut Tuvali Kaydet
-                </button>
-            </div>
-            <div id="galleryGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto p-1 flex-1 min-h-[160px]">
-                <p class="col-span-full text-center text-sm text-slate-400 py-10">Bu odada henüz galeriye kaydedilmiş bir çizim yok.</p>
-            </div>
-        </div>
+  <!-- GALLERY MODAL -->
+  <div id="galleryModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="row" style="justify-content: space-between;">
+        <h3>Oda Galerisi (Sadece Bu Oda)</h3>
+        <button id="closeGalleryModalBtn" type="button" class="btn-sm">✕</button>
+      </div>
+      <p>Yeni oda kurulduğunda eski galeri otomatik temizlenir.</p>
+      <div id="galleryGrid" class="gallery-grid"></div>
     </div>
+  </div>
 
-    <!-- Temizleme Onay Modalı -->
-    <div id="clearConfirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl shadow-2xl max-w-xs w-full p-6 text-center">
-            <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-3 text-xl">
-                <i class="fa-solid fa-trash-can"></i>
-            </div>
-            <h3 class="text-lg font-bold text-slate-900 mb-1">Sayfayı Temizle?</h3>
-            <p class="text-xs text-slate-500 mb-5">Bu sayfadaki tüm çizimler herkes için silinecek.</p>
-            <div class="flex gap-2">
-                <button id="cancelClearBtn" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">İptal</button>
-                <button id="confirmClearBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm">Temizle</button>
-            </div>
-        </div>
+  <!-- SCORE MODAL -->
+  <div id="scoreModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Yarışma Sonucu</h3>
+      <p id="scoreSummaryText"></p>
+      <div id="scoreList" class="player-list"></div>
+      <div class="row" style="justify-content: flex-end;">
+        <button id="closeScoreModalBtn" type="button" class="btn-primary">Tamam</button>
+      </div>
     </div>
+  </div>
 
-    <!-- ========================================================= -->
-    <!-- UYGULAMA MANTIĞI (FIREBASE + CANVAS + AI) -->
-    <!-- ========================================================= -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import {
-            getFirestore, doc, setDoc, getDoc, getDocs, deleteDoc,
-            collection, onSnapshot, addDoc
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  <div id="strokeTooltip" class="stroke-tooltip hidden"></div>
+  <div id="toastWrap" class="toast-wrap"></div>
 
-        // Firebase Ayarları (Ortam değişkenlerinden)
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc,
+      collection, addDoc, onSnapshot, query, orderBy, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        let db = null;
-        let auth = null;
-        let currentUser = null;
-        let userId = 'local_' + Math.random().toString(36).slice(2, 10);
+    const firebaseConfig = {
+      apiKey: "AIzaSyBRVFJqcWORNjfegH231pYfF1_3a-uH1K8",
+      authDomain: "ortaktuval-c2bdd.firebaseapp.com",
+      projectId: "ortaktuval-c2bdd",
+      storageBucket: "ortaktuval-c2bdd.firebasestorage.app",
+      messagingSenderId: "1038460856933",
+      appId: "1:1038460856933:web:5813c93c19858b4608b48c",
+      measurementId: "G-4T4ZXXLZ2G"
+    };
 
-        // Uygulama Durumu
-        let userNickname = '';
-        let currentRoomCode = null;
-        let currentRoomRole = 'host'; // 'host' | 'guest'
-        let currentRoomMode = 'free'; // 'free' | 'game'
-        let currentPageId = 'page_1';
-        let roomPages = [{ id: 'page_1', name: 'Sayfa 1', order: 1, bgImage: null }];
-        let unsubscribeStrokes = null;
-        let unsubscribePages = null;
-        let unsubscribePlayers = null;
-        let unsubscribeRoomMeta = null;
-        let roomPlayers = [];
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
 
-        // Çizim Durumu
-        let isDrawing = false;
-        let currentTool = 'brush'; // 'brush' | 'highlighter' | 'spray' | 'eraser' | 'inspect'
-        let currentColor = '#0f172a';
-        let currentSize = 6;
-        let currentStrokePoints = [];
-        let allStrokes = [];
+    const PROMPTS = {
+      Kolay: ["Güneşlenen Kedi", "Dondurma Külahı", "Uzay Roketi", "Balık Akvaryumu", "Şemsiye Altında Ev"],
+      Orta: ["Yağmurlu Şehir Sokağı", "Ağaç Ev ve Salıncak", "Korsan Gemisi", "Kütüphane Köşesi", "Kamp Ateşi"],
+      Zor: ["Bulutların Üstünde Tren", "Saat Kulesi ve Ejderha", "Deniz Altı Şehri", "Fütüristik Pazar Yeri", "Uçan Ada"]
+    };
 
-        // Oyun Modu Durumu
-        const gamePromptsByDifficulty = {
-            easy: [
-                'Güneş gözlüklü kedi',
-                'Gülümseyen güneş ve bulut',
-                'Büyük bir dilim pizza',
-                'Renkli bir ev ve ağaç',
-                'Balon tutan çocuk'
-            ],
-            medium: [
-                'Şemsiye tutan dinozor',
-                'Kaykay yapan köpek',
-                'Çay içen robot',
-                'Uzayda uçan astronot',
-                'Korsan gemisi'
-            ],
-            hard: [
-                'Uzayda pizza yiyen astronot',
-                'Gökkuşağı kusan ejderha',
-                'Deniz altında kamp yapan tavşan',
-                'Zaman makinesi icat eden bilim insanı',
-                'Uçan şehir'
-            ]
+    const COLORS = ["#0f172a", "#ef4444", "#f97316", "#eab308", "#22c55e", "#06b6d4", "#3b82f6", "#8b5cf6", "#ec4899"];
+    const RANDOM_NAMES = ["MaviTilki", "GeceRessamı", "Kıvılcım", "FırçaUstası", "BulutGezgini", "PikselKurt"];
+
+    const state = {
+      uid: null,
+      nickname: "",
+      userColor: COLORS[Math.floor(Math.random() * COLORS.length)],
+      roomCode: "",
+      isHost: false,
+      mode: "free", // "free" | "game"
+      started: false,
+      players: [],
+      pages: [{ id: "p1", title: "Sayfa 1", bgImage: "" }],
+      activePageId: "p1",
+      strokesByPage: {},
+      tool: "pen",
+      color: "#0f172a",
+      size: 5,
+      drawing: false,
+      currentPoints: [],
+      unsubs: [],
+      game: { active: false, difficulty: "Kolay", durationMin: 3, prompt: "", endsAt: 0 },
+      timerInterval: null
+    };
+
+    const el = (id) => document.getElementById(id);
+    const lobbyScreen = el("lobbyScreen");
+    const waitingScreen = el("waitingScreen");
+    const appShell = el("appShell");
+    const canvas = el("drawingCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function toast(msg) {
+      const d = document.createElement("div");
+      d.className = "toast";
+      d.textContent = msg;
+      el("toastWrap").appendChild(d);
+      setTimeout(() => d.remove(), 2600);
+    }
+
+    function randomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      return Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    }
+
+    function getInviteUrl(code) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("room", code);
+      return url.toString();
+    }
+
+    async function copySafe(text, label) {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(`${label} kopyalandı.`);
+      } catch {
+        prompt(`${label}:`, text);
+      }
+    }
+
+    function showScreen(name) {
+      lobbyScreen.classList.toggle("hidden", name !== "lobby");
+      waitingScreen.classList.toggle("hidden", name !== "waiting");
+      appShell.classList.toggle("hidden", name !== "app");
+      if (name === "app") resizeCanvas();
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderCanvas();
+    }
+
+    function renderCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+
+      const page = state.pages.find((p) => p.id === state.activePageId) || state.pages[0];
+      if (page && page.bgImage) {
+        const img = new Image();
+        img.src = page.bgImage;
+        if (img.complete) ctx.drawImage(img, 0, 0, w, h);
+        else img.onload = () => renderCanvas();
+      }
+
+      const strokes = state.strokesByPage[state.activePageId] || [];
+      for (const s of strokes) drawStroke(s, w, h);
+    }
+
+    function drawStroke(s, w, h) {
+      if (!s.points || s.points.length === 0) return;
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      if (s.tool === "spray") {
+        ctx.fillStyle = s.color;
+        for (const pt of s.points) {
+          const x = pt.x * w;
+          const y = pt.y * h;
+          for (let i = 0; i < 8; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const rad = Math.random() * (s.size * 1.4);
+            ctx.fillRect(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad, 1.8, 1.8);
+          }
+        }
+        ctx.restore();
+        return;
+      }
+
+      ctx.globalAlpha = s.tool === "marker" ? 0.35 : 1;
+      ctx.strokeStyle = s.tool === "eraser" ? "#ffffff" : s.color;
+      ctx.lineWidth = s.tool === "marker" ? s.size * 2.4 : s.size;
+
+      ctx.beginPath();
+      const first = s.points[0];
+      ctx.moveTo(first.x * w, first.y * h);
+      for (let i = 1; i < s.points.length; i++) {
+        ctx.lineTo(s.points[i].x * w, s.points[i].y * h);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function renderTabs() {
+      const bar = el("tabsBar");
+      bar.innerHTML = "";
+      for (const p of state.pages) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `tab-btn ${p.id === state.activePageId ? "active" : ""}`;
+        b.textContent = p.title;
+        b.onclick = () => {
+          state.activePageId = p.id;
+          renderTabs();
+          renderCanvas();
         };
-        let selectedDifficulty = 'easy';
-        let gamePrompts = gamePromptsByDifficulty.easy;
-        let selectedGameDuration = 3;
-        let activeGamePrompt = '';
-        let gameTimerInterval = null;
-        let gameRemainingSeconds = 0;
+        bar.appendChild(b);
+      }
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "tab-btn";
+      add.textContent = "+ Sayfa";
+      add.onclick = addPage;
+      bar.appendChild(add);
+    }
 
-        // Rastgele İsim Havuzu
-        const nameAdjectives = ['Hızlı', 'Neşeli', 'Yaratıcı', 'Renkli', 'Usta', 'Cesur', 'Parlak', 'Çılgın', 'Süper', 'Harika'];
-        const nameNouns = ['Ressam', 'Kedi', 'Fırça', 'Tilki', 'Kalem', 'Panda', 'Yıldız', 'Ejderha', 'Astronot', 'Penguen'];
+    async function addPage() {
+      if (!state.roomCode) return;
+      const idx = state.pages.length + 1;
+      const newPage = { id: `p${Date.now()}`, title: `Sayfa ${idx}`, bgImage: "" };
+      const pages = [...state.pages, newPage];
+      state.pages = pages;
+      state.activePageId = newPage.id;
+      renderTabs();
+      renderCanvas();
+      await updateDoc(doc(db, "rooms", state.roomCode), { pages });
+    }
 
-        // DOM Elemanları
-        const toastContainer = document.getElementById('toastContainer');
-        const lobbyOverlay = document.getElementById('lobbyOverlay');
-        const invitedBadge = document.getElementById('invitedBadge');
-        const nicknameInput = document.getElementById('nicknameInput');
-        const randomNameBtn = document.getElementById('randomNameBtn');
-        const createRoomBtn = document.getElementById('createRoomBtn');
-        const roomCodeInput = document.getElementById('roomCodeInput');
-        const joinRoomBtn = document.getElementById('joinRoomBtn');
-        const lobbyStatusText = document.getElementById('lobbyStatusText');
+    function cleanupListeners() {
+      state.unsubs.forEach((u) => { try { u(); } catch {} });
+      state.unsubs = [];
+      if (state.timerInterval) clearInterval(state.timerInterval);
+    }
 
-        const waitingRoomOverlay = document.getElementById('waitingRoomOverlay');
-        const waitingLeaveBtn = document.getElementById('waitingLeaveBtn');
-        const waitingRoomCode = document.getElementById('waitingRoomCode');
-        const waitingCopyCodeBtn = document.getElementById('waitingCopyCodeBtn');
-        const waitingShareLinkBtn = document.getElementById('waitingShareLinkBtn');
-        const waitingPlayerCount = document.getElementById('waitingPlayerCount');
-        const waitingPlayersList = document.getElementById('waitingPlayersList');
-        const modeFreeBtn = document.getElementById('modeFreeBtn');
-        const modeGameBtn = document.getElementById('modeGameBtn');
-        const enterCanvasBtn = document.getElementById('enterCanvasBtn');
-        const enterCanvasBtnText = document.getElementById('enterCanvasBtnText');
+    function renderPlayers() {
+      const list = el("playerList");
+      list.innerHTML = "";
+      for (const p of state.players) {
+        const item = document.createElement("div");
+        item.className = "player-item";
+        const hostTag = p.uid === state.hostUid ? ' <span class="badge warn">👑 Host</span>' : "";
+        const youTag = p.uid === state.uid ? ' <span class="badge">Sen</span>' : "";
+        item.innerHTML = `<div><strong>${escapeHtml(p.nickname)}</strong>${hostTag}${youTag}</div>`;
 
-        const leaveRoomBtn = document.getElementById('leaveRoomBtn');
-        const displayRoomCode = document.getElementById('displayRoomCode');
-        const roomCodeBadgeBtn = document.getElementById('roomCodeBadgeBtn');
-        const shareRoomBtn = document.getElementById('shareRoomBtn');
-        const openGameModalBtn = document.getElementById('openGameModalBtn');
-        const openGalleryModalBtn = document.getElementById('openGalleryModalBtn');
-        const switchModeBtn = document.getElementById('switchModeBtn');
-        const switchModeLabel = document.getElementById('switchModeLabel');
-        const connectionStatusText = document.getElementById('connectionStatusText');
-        const downloadBtn = document.getElementById('downloadBtn');
-        const clearCanvasBtn = document.getElementById('clearCanvasBtn');
-
-        const pageTabsContainer = document.getElementById('pageTabsContainer');
-        const addPageBtn = document.getElementById('addPageBtn');
-        const activeGameBanner = document.getElementById('activeGameBanner');
-        const activeGamePromptEl = document.getElementById('activeGamePrompt');
-        const gameTimerText = document.getElementById('gameTimerText');
-        const finishAndScoreBtn = document.getElementById('finishAndScoreBtn');
-
-        const canvasWrapper = document.getElementById('canvasWrapper');
-        const canvasBgImage = document.getElementById('canvasBgImage');
-        const canvas = document.getElementById('drawingCanvas');
-        const ctx = canvas.getContext('2d');
-        const activeDrawerBadge = document.getElementById('activeDrawerBadge');
-        const activeDrawerDot = document.getElementById('activeDrawerDot');
-        const activeDrawerText = document.getElementById('activeDrawerText');
-        let drawerBadgeTimeout = null;
-
-        const strokeTooltip = document.getElementById('strokeTooltip');
-        const strokeTooltipDot = document.getElementById('strokeTooltipDot');
-        const strokeTooltipName = document.getElementById('strokeTooltipName');
-
-        const brushToolBtn = document.getElementById('brushToolBtn');
-        const highlighterToolBtn = document.getElementById('highlighterToolBtn');
-        const sprayToolBtn = document.getElementById('sprayToolBtn');
-        const eraserToolBtn = document.getElementById('eraserToolBtn');
-        const inspectToolBtn = document.getElementById('inspectToolBtn');
-        const undoBtn = document.getElementById('undoBtn');
-        const imageUploadInput = document.getElementById('imageUploadInput');
-        const colorBtns = document.querySelectorAll('.color-btn');
-        const customColorPicker = document.getElementById('customColorPicker');
-        const brushSizeSlider = document.getElementById('brushSizeSlider');
-        const brushSizeLabel = document.getElementById('brushSizeLabel');
-
-        // Modallar
-        const shareModal = document.getElementById('shareModal');
-        const closeShareModalBtn = document.getElementById('closeShareModalBtn');
-        const shareModalCode = document.getElementById('shareModalCode');
-        const modalCopyCodeBtn = document.getElementById('modalCopyCodeBtn');
-        const modalCopyLinkBtn = document.getElementById('modalCopyLinkBtn');
-        const modalNativeShareBtn = document.getElementById('modalNativeShareBtn');
-
-        const gameModal = document.getElementById('gameModal');
-        const closeGameModalBtn = document.getElementById('closeGameModalBtn');
-        const gamePromptPreview = document.getElementById('gamePromptPreview');
-        const rollPromptBtn = document.getElementById('rollPromptBtn');
-        const rollPromptIcon = document.getElementById('rollPromptIcon');
-        const rollPromptText = document.getElementById('rollPromptText');
-        const diffBtns = document.querySelectorAll('.diff-btn');
-        const durBtns = document.querySelectorAll('.dur-btn');
-        const startGameBtn = document.getElementById('startGameBtn');
-
-        const resultModal = document.getElementById('resultModal');
-        const resultPromptLabel = document.getElementById('resultPromptLabel');
-        const resultLoading = document.getElementById('resultLoading');
-        const resultContent = document.getElementById('resultContent');
-        const resultScore = document.getElementById('resultScore');
-        const resultComment = document.getElementById('resultComment');
-        const scoreboardList = document.getElementById('scoreboardList');
-        const closeResultModalBtn = document.getElementById('closeResultModalBtn');
-
-        const galleryModal = document.getElementById('galleryModal');
-        const closeGalleryModalBtn = document.getElementById('closeGalleryModalBtn');
-        const saveToGalleryBtn = document.getElementById('saveToGalleryBtn');
-        const galleryGrid = document.getElementById('galleryGrid');
-        const galleryCountLabel = document.getElementById('galleryCountLabel');
-
-        const clearConfirmModal = document.getElementById('clearConfirmModal');
-        const cancelClearBtn = document.getElementById('cancelClearBtn');
-        const confirmClearBtn = document.getElementById('confirmClearBtn');
-
-        // =========================================================
-        // ODA OLUŞTURMA & KATILMA (HOST / GUEST)
-        // =========================================================
-        async function enterRoom(code, role = 'host') {
-            currentRoomCode = code.toUpperCase();
-            currentRoomRole = role;
-            displayRoomCode.textContent = currentRoomCode;
-            shareModalCode.textContent = currentRoomCode;
-            waitingRoomCode.textContent = currentRoomCode;
-            lobbyOverlay.classList.add('hidden');
-            waitingRoomOverlay.classList.remove('hidden');
-            currentPageId = 'page_1';
-            roomPages = [{ id: 'page_1', name: 'Sayfa 1', order: 1, bgImage: null }];
-            roomPlayers = [{ id: userId, name: userNickname || 'Oyuncu', role: currentRoomRole }];
-            renderWaitingPlayers();
-            allStrokes = [];
-            renderPageTabs();
-            resizeCanvas();
-
-            // Guest ise başlatma yetkisi Host'tadır (bilgi metni göster)
-            if (currentRoomRole === 'guest') {
-                enterCanvasBtnText.textContent = 'Host Başlatıyor (İstersen Gir)';
-            } else {
-                setRoomModeUI(currentRoomMode);
-            }
-
-            if (db && currentUser) {
-                try {
-                    const roomMetaRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_meta`, 'info');
-                    if (currentRoomRole === 'host') {
-                        await setDoc(roomMetaRef, {
-                            hostId: userId,
-                            hostName: userNickname || 'Host',
-                            mode: currentRoomMode,
-                            started: false,
-                            updatedAt: Date.now()
-                        }, { merge: true });
-                    } else {
-                        const metaSnap = await getDoc(roomMetaRef);
-                        if (!metaSnap.exists()) {
-                            showToast('Oda bulunamadı, yine de misafir olarak bağlandın.', 'info');
-                        }
-                    }
-
-                    const page1Ref = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_pages`, 'page_1');
-                    const snap = await getDoc(page1Ref);
-                    if (!snap.exists()) {
-                        await setDoc(page1Ref, { name: 'Sayfa 1', order: 1, bgImage: null, createdAt: Date.now() });
-                    }
-                    const playerRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`, userId);
-                    await setDoc(playerRef, {
-                        name: userNickname || 'Oyuncu',
-                        role: currentRoomRole,
-                        joinedAt: Date.now()
-                    });
-                    subscribeToRoomMeta();
-                    subscribeToPlayers();
-                    subscribeToPages();
-                    subscribeToPageStrokes(currentPageId);
-                    connectionStatusText.textContent = 'Canlı Senkron';
-                } catch (err) {
-                    console.error('Oda abonelik hatası:', err);
-                    connectionStatusText.textContent = 'Yerel Mod';
-                }
-            }
-            const roleLabel = currentRoomRole === 'host' ? 'Host (Kurucu)' : 'Guest (Misafir)';
-            showToast(`"${currentRoomCode}" odasına ${roleLabel} olarak katıldın!`, 'success');
+        if (state.isHost && p.uid !== state.uid) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn-sm";
+          btn.textContent = "Devret";
+          btn.onclick = () => transferHost(p.uid);
+          item.appendChild(btn);
         }
+        list.appendChild(item);
+      }
+    }
 
-        function updateRoleUI() {
-            const isHost = currentRoomRole === 'host';
-            modeFreeBtn.disabled = !isHost;
-            modeGameBtn.disabled = !isHost;
-            modeFreeBtn.classList.toggle('opacity-70', !isHost);
-            modeFreeBtn.classList.toggle('cursor-not-allowed', !isHost);
-            modeGameBtn.classList.toggle('opacity-70', !isHost);
-            modeGameBtn.classList.toggle('cursor-not-allowed', !isHost);
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
 
-            if (isHost) {
-                setRoomModeUI(currentRoomMode);
-            } else {
-                enterCanvasBtnText.textContent = 'Host Başlatması Bekleniyor...';
-            }
-        }
+    async function transferHost(newHostUid) {
+      if (!state.isHost || !state.roomCode) return;
+      await updateDoc(doc(db, "rooms", state.roomCode), { hostUid: newHostUid });
+      toast("Hostluk devredildi.");
+    }
 
-        async function transferHost(newHostId, newHostName) {
-            if (currentRoomRole !== 'host' || !newHostId || newHostId === userId) return;
-            if (!db || !currentUser || !currentRoomCode) return;
-            try {
-                const roomMetaRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_meta`, 'info');
-                await setDoc(roomMetaRef, {
-                    hostId: newHostId,
-                    hostName: newHostName || 'Host',
-                    updatedAt: Date.now()
-                }, { merge: true });
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`, newHostId), { role: 'host' }, { merge: true });
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`, userId), { role: 'guest' }, { merge: true });
-                showToast(`Hostluk "${newHostName}" adlı oyuncuya devredildi!`, 'success');
-            } catch (err) {
-                console.error('Host devir hatası:', err);
-                showToast('Hostluk devredilemedi.', 'error');
-            }
-        }
+    function syncModeUI() {
+      el("modeFreeBtn").classList.toggle("active", state.mode === "free");
+      el("modeGameBtn").classList.toggle("active", state.mode === "game");
+      el("switchModeBtn").textContent = `Mod: ${state.mode === "game" ? "Çizim Oyunu" : "Ortak Tuval"}`;
+      el("waitingRoleBadge").textContent = state.isHost ? "👑 Host" : "Guest";
+      el("headerRoleBadge").textContent = state.isHost ? "👑 Host" : "Guest";
+      el("startSessionBtn").disabled = !state.isHost;
+      el("modeFreeBtn").disabled = !state.isHost;
+      el("modeGameBtn").disabled = !state.isHost;
+    }
 
-        function renderWaitingPlayers() {
-            if (!waitingPlayersList || !waitingPlayerCount) return;
-            waitingPlayerCount.textContent = `${roomPlayers.length} oyuncu`;
-            waitingPlayersList.innerHTML = '';
-            roomPlayers.forEach(player => {
-                const isPlayerHost = player.role === 'host';
-                const isMe = player.id === userId;
-                const row = document.createElement('div');
-                row.className = 'flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2';
-                row.innerHTML = `
-                    <div class="flex items-center gap-2 min-w-0">
-                        <span class="w-7 h-7 rounded-lg ${isPlayerHost ? 'bg-amber-100 text-amber-600' : 'bg-slate-100 text-slate-600'} flex items-center justify-center text-xs shrink-0">
-                            <i class="fa-solid ${isPlayerHost ? 'fa-crown' : 'fa-user'}"></i>
-                        </span>
-                        <span class="text-xs font-bold text-slate-800 truncate">${player.name || 'Oyuncu'}${isMe ? ' (Sen)' : ''}</span>
-                        <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${isPlayerHost ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'} shrink-0">
-                            ${isPlayerHost ? 'Host' : 'Guest'}
-                        </span>
-                    </div>
-                `;
-                if (currentRoomRole === 'host' && !isMe) {
-                    const transferBtn = document.createElement('button');
-                    transferBtn.type = 'button';
-                    transferBtn.className = 'px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold transition shrink-0 active:scale-95';
-                    transferBtn.innerHTML = '<i class="fa-solid fa-crown mr-1"></i>Devret';
-                    transferBtn.addEventListener('click', () => transferHost(player.id, player.name));
-                    row.appendChild(transferBtn);
-                }
-                waitingPlayersList.appendChild(row);
-            });
-        }
+    async function enterRoom(code, role) {
+      const nick = el("nicknameInput").value.trim();
+      if (!nick) { toast("Lütfen bir kullanıcı ismi gir."); return; }
+      if (!state.uid) { toast("Firebase bağlantısı bekleniyor."); return; }
 
-        function subscribeToRoomMeta() {
-            if (unsubscribeRoomMeta) unsubscribeRoomMeta();
-            const roomMetaRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_meta`, 'info');
-            unsubscribeRoomMeta = onSnapshot(roomMetaRef, (snap) => {
-                if (!snap.exists()) return;
-                const data = snap.data();
+      cleanupListeners();
+      state.nickname = nick;
+      state.roomCode = code.toUpperCase();
+      localStorage.setItem("ortak_tuval_nick", nick);
 
-                // Host değişimini senkronize et
-                if (data.hostId) {
-                    const wasHost = currentRoomRole === 'host';
-                    currentRoomRole = data.hostId === userId ? 'host' : 'guest';
-                    updateRoleUI();
-                    renderWaitingPlayers();
-                    if (!wasHost && currentRoomRole === 'host') {
-                        showToast('Artık odanın yeni Host\'u sensin! 👑', 'success');
-                    } else if (wasHost && currentRoomRole === 'guest') {
-                        showToast(`Hostluk ${data.hostName || 'başka oyuncuya'} devredildi.`, 'info');
-                    }
-                }
+      const roomRef = doc(db, "rooms", state.roomCode);
+      const snap = await getDoc(roomRef);
 
-                if (data.mode && data.mode !== currentRoomMode) {
-                    setRoomModeUI(data.mode);
-                }
-                // Host oyunu/tuvali başlattıysa Guest otomatik geçsin
-                if (data.started && !waitingRoomOverlay.classList.contains('hidden')) {
-                    waitingRoomOverlay.classList.add('hidden');
-                    resizeCanvas();
-                    if (data.mode === 'game') {
-                        showToast('Host Çizim Oyununu başlattı!', 'info');
-                    } else {
-                        showToast('Host çizimi başlattı!', 'info');
-                    }
-                }
-            }, (err) => console.error('Oda meta dinleme hatası:', err));
-        }
-
-        function showToast(message, type = 'info') {
-            if (!toastContainer) return;
-            const el = document.createElement('div');
-            const colors = {
-                success: 'bg-emerald-600 text-white',
-                error: 'bg-rose-600 text-white',
-                info: 'bg-slate-900 text-white'
-            };
-            el.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-2xl shadow-xl text-xs font-bold flex items-center gap-2 transition-all duration-300 opacity-0 -translate-y-2`;
-            el.textContent = message;
-            toastContainer.appendChild(el);
-            requestAnimationFrame(() => {
-                el.classList.remove('opacity-0', '-translate-y-2');
-            });
-            setTimeout(() => {
-                el.classList.add('opacity-0', '-translate-y-2');
-                setTimeout(() => el.remove(), 300);
-            }, 2600);
-        }
-
-        function copyTextSafe(text, successMsg = 'Kopyalandı!') {
-            try {
-                const ta = document.createElement('textarea');
-                ta.value = text;
-                ta.style.position = 'fixed';
-                ta.style.opacity = '0';
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                document.body.removeChild(ta);
-                showToast(successMsg, 'success');
-            } catch (_) {
-                showToast('Kopyalanamadı.', 'error');
-            }
-        }
-
-        async function cleanupRoomListeners() {
-            const roomCodeToLeave = currentRoomCode;
-            const leavingAsHost = currentRoomRole === 'host';
-            const remainingPlayers = roomPlayers.filter(p => p.id !== userId);
-
-            if (unsubscribeStrokes) { unsubscribeStrokes(); unsubscribeStrokes = null; }
-            if (unsubscribePages) { unsubscribePages(); unsubscribePages = null; }
-            if (unsubscribePlayers) { unsubscribePlayers(); unsubscribePlayers = null; }
-            if (unsubscribeRoomMeta) { unsubscribeRoomMeta(); unsubscribeRoomMeta = null; }
-            clearInterval(gameTimerInterval);
-            activeGameBanner.classList.add('hidden');
-            activeGameBanner.classList.remove('flex');
-
-            if (db && currentUser && roomCodeToLeave) {
-                try {
-                    // Çıkan oyuncuyu listeden sil
-                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCodeToLeave}_players`, userId));
-                    // Host çıktıysa ve odada başka oyuncu varsa otomatik devret
-                    if (leavingAsHost && remainingPlayers.length > 0) {
-                        const nextHost = remainingPlayers[0];
-                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCodeToLeave}_meta`, 'info'), {
-                            hostId: nextHost.id,
-                            hostName: nextHost.name || 'Oyuncu',
-                            updatedAt: Date.now()
-                        }, { merge: true });
-                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCodeToLeave}_players`, nextHost.id), {
-                            role: 'host'
-                        }, { merge: true });
-                    }
-                } catch (err) {
-                    console.error('Odadan ayrılma/host devir hatası:', err);
-                }
-            }
-        }
-
-        function getInviteUrl() {
-            try {
-                const url = new URL(window.location.href);
-                if (url.protocol === 'http:' || url.protocol === 'https:') {
-                    url.searchParams.set('room', currentRoomCode);
-                    return url.toString();
-                }
-            } catch (_) {}
-            return `Oda Kodu: ${currentRoomCode}`;
-        }
-
-        function generateRoomCode() {
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            let code = '';
-            for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
-            return code;
-        }
-
-        function generateRandomName() {
-            const a = nameAdjectives[Math.floor(Math.random() * nameAdjectives.length)];
-            const b = nameNouns[Math.floor(Math.random() * nameNouns.length)];
-            return `${a}${b}${Math.floor(Math.random() * 90 + 10)}`;
-        }
-
-        function validateNickname() {
-            const name = nicknameInput.value.trim();
-            if (!name) {
-                showToast('Lütfen önce bir kullanıcı ismi gir!', 'error');
-                nicknameInput.focus();
-                return null;
-            }
-            return name;
-        }
-
-        function showActiveDrawer(name, color) {
-            activeDrawerText.textContent = `${name} çiziyor...`;
-            activeDrawerDot.style.backgroundColor = color || '#4f46e5';
-            activeDrawerBadge.classList.remove('hidden');
-            clearTimeout(drawerBadgeTimeout);
-            drawerBadgeTimeout = setTimeout(() => activeDrawerBadge.classList.add('hidden'), 1800);
-        }
-
-        // =========================================================
-        // FIREBASE BAŞLATMA
-        // =========================================================
-        async function initFirebase() {
-            if (!firebaseConfig) {
-                lobbyStatusText.innerHTML = '<i class="fa-solid fa-wifi text-amber-500"></i> Yerel mod (Çevrimdışı çizim hazır)';
-                return;
-            }
-            try {
-                const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-                currentUser = auth.currentUser;
-                userId = currentUser?.uid || userId;
-                lobbyStatusText.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-500"></i> Gerçek zamanlı sunucu hazır!';
-            } catch (err) {
-                console.error('Firebase başlatma hatası:', err);
-                lobbyStatusText.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Bağlantı kısıtlı, yerel modda çalışıyor.';
-            }
-        }
-
-        // =========================================================
-        // ODA OLUŞTURMA & KATILMA
-        // =========================================================
-        function subscribeToPlayers() {
-            if (unsubscribePlayers) unsubscribePlayers();
-            const colRef = collection(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_players`);
-            unsubscribePlayers = onSnapshot(colRef, (snap) => {
-                const list = [];
-                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-                list.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
-                if (list.length > 0) {
-                    roomPlayers = list;
-                    renderWaitingPlayers();
-                }
-            }, (err) => console.error('Oyuncu dinleme hatası:', err));
-        }
-
-        function subscribeToPages() {
-            if (unsubscribePages) unsubscribePages();
-            const colRef = collection(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_pages`);
-            unsubscribePages = onSnapshot(colRef, (snap) => {
-                const list = [];
-                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-                list.sort((a, b) => (a.order || 0) - (b.order || 0));
-                if (list.length > 0) {
-                    roomPages = list;
-                    renderPageTabs();
-                    const active = roomPages.find(p => p.id === currentPageId);
-                    updateBgImage(active?.bgImage || null);
-                }
-            }, (err) => console.error('Sayfa dinleme hatası:', err));
-        }
-
-        function getStrokeCollectionName(pageId) {
-            return pageId === 'page_1'
-                ? `room_${currentRoomCode}_strokes`
-                : `room_${currentRoomCode}_${pageId}_strokes`;
-        }
-
-        function subscribeToPageStrokes(pageId) {
-            if (unsubscribeStrokes) unsubscribeStrokes();
-            allStrokes = [];
-            redrawAll();
-            if (!db || !currentUser) return;
-
-            const colRef = collection(db, 'artifacts', appId, 'public', 'data', getStrokeCollectionName(pageId));
-            unsubscribeStrokes = onSnapshot(colRef, (snap) => {
-                const next = [];
-                snap.forEach(d => next.push({ id: d.id, ...d.data() }));
-                next.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-                if (next.length > allStrokes.length && allStrokes.length > 0) {
-                    const last = next[next.length - 1];
-                    if (last && last.userId !== userId && last.author) {
-                        showActiveDrawer(last.author, last.color);
-                    }
-                }
-                allStrokes = next;
-                redrawAll();
-            }, (err) => console.error('Çizim dinleme hatası:', err));
-        }
-
-        function renderPageTabs() {
-            pageTabsContainer.innerHTML = '';
-            roomPages.forEach(page => {
-                const btn = document.createElement('button');
-                const isActive = page.id === currentPageId;
-                btn.className = isActive
-                    ? 'px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold shadow-sm transition shrink-0'
-                    : 'px-3 py-1 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 text-slate-600 text-xs font-semibold transition shrink-0';
-                btn.textContent = page.name || 'Sayfa';
-                btn.addEventListener('click', () => {
-                    if (currentPageId === page.id) return;
-                    currentPageId = page.id;
-                    renderPageTabs();
-                    updateBgImage(page.bgImage || null);
-                    subscribeToPageStrokes(page.id);
-                });
-                pageTabsContainer.appendChild(btn);
-            });
-        }
-
-        function updateBgImage(dataUrl) {
-            if (dataUrl) {
-                canvasBgImage.src = dataUrl;
-                canvasBgImage.classList.remove('hidden');
-            } else {
-                canvasBgImage.src = '';
-                canvasBgImage.classList.add('hidden');
-            }
-        }
-
-        // =========================================================
-        // TUVAL BOYUTLANDIRMA & ÇİZİM MOTORU
-        // =========================================================
-        function resizeCanvas() {
-            const rect = canvasWrapper.getBoundingClientRect();
-            if (rect.width === 0 || rect.height === 0) return;
-            const dpr = window.devicePixelRatio || 1;
-            canvas.width = rect.width * dpr;
-            canvas.height = rect.height * dpr;
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            redrawAll();
-        }
-        window.addEventListener('resize', resizeCanvas);
-
-        function redrawAll() {
-            const rect = canvasWrapper.getBoundingClientRect();
-            ctx.clearRect(0, 0, rect.width, rect.height);
-            allStrokes.forEach(drawStroke);
-        }
-
-        function drawStroke(stroke) {
-            let points = stroke.points;
-            if (typeof points === 'string') {
-                try { points = JSON.parse(points); } catch (_) { return; }
-            }
-            if (!Array.isArray(points) || points.length === 0) return;
-
-            const rect = canvasWrapper.getBoundingClientRect();
-            const w = rect.width;
-            const h = rect.height;
-
-            ctx.save();
-            if (stroke.tool === 'spray') {
-                ctx.fillStyle = stroke.color || '#0f172a';
-                ctx.globalAlpha = 0.55;
-                const radius = Math.max(8, (stroke.size || 6) * 1.8);
-                points.forEach(p => {
-                    for (let k = 0; k < 10; k++) {
-                        const angle = (Math.sin(p.x * 1000 + k * 77) + 1) * Math.PI;
-                        const dist = Math.abs(Math.cos(p.y * 1000 + k * 33)) * radius;
-                        ctx.fillRect(p.x * w + Math.cos(angle) * dist, p.y * h + Math.sin(angle) * dist, 2, 2);
-                    }
-                });
-                ctx.restore();
-                return;
-            }
-
-            ctx.beginPath();
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-
-            if (stroke.tool === 'eraser') {
-                ctx.strokeStyle = '#ffffff';
-                ctx.globalAlpha = 1;
-                ctx.lineWidth = stroke.size || 12;
-            } else if (stroke.tool === 'highlighter') {
-                ctx.strokeStyle = stroke.color || '#facc15';
-                ctx.globalAlpha = 0.35;
-                ctx.lineWidth = (stroke.size || 6) * 2.2;
-            } else {
-                ctx.strokeStyle = stroke.color || '#0f172a';
-                ctx.globalAlpha = 1;
-                ctx.lineWidth = stroke.size || 6;
-            }
-
-            if (points.length === 1) {
-                ctx.fillStyle = ctx.strokeStyle;
-                ctx.arc(points[0].x * w, points[0].y * h, ctx.lineWidth / 2, 0, Math.PI * 2);
-                ctx.fill();
-            } else {
-                ctx.moveTo(points[0].x * w, points[0].y * h);
-                for (let i = 1; i < points.length; i++) {
-                    ctx.lineTo(points[i].x * w, points[i].y * h);
-                }
-                ctx.stroke();
-            }
-            ctx.restore();
-        }
-
-        function getNormalizedPos(e) {
-            const rect = canvasWrapper.getBoundingClientRect();
-            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-            return {
-                x: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
-                y: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height)),
-                clientX,
-                clientY
-            };
-        }
-
-        function inspectStrokeAt(pos, isHover = false) {
-            const threshold = 0.03;
-            for (let i = allStrokes.length - 1; i >= 0; i--) {
-                const s = allStrokes[i];
-                let pts = s.points;
-                if (typeof pts === 'string') {
-                    try { pts = JSON.parse(pts); } catch (_) { continue; }
-                }
-                if (!Array.isArray(pts)) continue;
-                for (let p of pts) {
-                    if (Math.hypot(p.x - pos.x, p.y - pos.y) < threshold) {
-                        strokeTooltipName.textContent = s.author || 'Anonim';
-                        strokeTooltipDot.style.backgroundColor = s.color || '#4f46e5';
-                        strokeTooltip.style.left = `${pos.clientX + 12}px`;
-                        strokeTooltip.style.top = `${pos.clientY - 28}px`;
-                        strokeTooltip.classList.remove('hidden');
-                        return;
-                    }
-                }
-            }
-            if (isHover || currentTool === 'inspect') {
-                strokeTooltip.classList.add('hidden');
-            }
-        }
-
-        function startDrawing(e) {
-            const pos = getNormalizedPos(e);
-            if (currentTool === 'inspect') {
-                inspectStrokeAt(pos, false);
-                return;
-            }
-            e.preventDefault();
-            isDrawing = true;
-            currentStrokePoints = [{ x: pos.x, y: pos.y }];
-            strokeTooltip.classList.add('hidden');
-        }
-
-        function draw(e) {
-            const pos = getNormalizedPos(e);
-            if (currentTool === 'inspect') {
-                if (!e.touches) inspectStrokeAt(pos, true);
-                return;
-            }
-            if (!isDrawing) {
-                if (!e.touches) inspectStrokeAt(pos, true);
-                return;
-            }
-            e.preventDefault();
-            const last = currentStrokePoints[currentStrokePoints.length - 1];
-            if (Math.hypot(pos.x - last.x, pos.y - last.y) < 0.002) return;
-            currentStrokePoints.push({ x: pos.x, y: pos.y });
-
-            drawStroke({
-                tool: currentTool,
-                color: currentColor,
-                size: currentSize,
-                points: currentTool === 'spray' ? [{ x: pos.x, y: pos.y }] : [last, { x: pos.x, y: pos.y }]
-            });
-        }
-
-        async function stopDrawing() {
-            if (!isDrawing) return;
-            isDrawing = false;
-            if (currentStrokePoints.length === 0) return;
-
-            const strokeData = {
-                tool: currentTool,
-                color: currentColor,
-                size: currentSize,
-                points: JSON.stringify(currentStrokePoints),
-                author: userNickname || 'Anonim',
-                userId: userId,
-                timestamp: Date.now()
-            };
-            currentStrokePoints = [];
-
-            if (db && currentUser && currentRoomCode) {
-                try {
-                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', getStrokeCollectionName(currentPageId));
-                    await addDoc(colRef, strokeData);
-                } catch (err) {
-                    console.error('Çizim kaydedilemedi:', err);
-                }
-            } else {
-                allStrokes.push({ id: 'local_' + Date.now(), ...strokeData });
-                redrawAll();
-            }
-        }
-
-        canvas.addEventListener('mousedown', startDrawing);
-        canvas.addEventListener('mousemove', draw);
-        window.addEventListener('mouseup', stopDrawing);
-        canvas.addEventListener('touchstart', startDrawing, { passive: false });
-        canvas.addEventListener('touchmove', draw, { passive: false });
-        window.addEventListener('touchend', stopDrawing);
-
-        // =========================================================
-        // ARAÇLAR, RENKLER, GERİ AL & RESİM EKLEME
-        // =========================================================
-        function setActiveTool(tool, btn, cursor) {
-            currentTool = tool;
-            [brushToolBtn, highlighterToolBtn, sprayToolBtn, eraserToolBtn, inspectToolBtn].forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            canvas.style.cursor = cursor;
-            if (tool !== 'inspect') strokeTooltip.classList.add('hidden');
-        }
-
-        brushToolBtn.addEventListener('click', () => setActiveTool('brush', brushToolBtn, 'crosshair'));
-        highlighterToolBtn.addEventListener('click', () => setActiveTool('highlighter', highlighterToolBtn, 'crosshair'));
-        sprayToolBtn.addEventListener('click', () => setActiveTool('spray', sprayToolBtn, 'crosshair'));
-        eraserToolBtn.addEventListener('click', () => setActiveTool('eraser', eraserToolBtn, 'cell'));
-        inspectToolBtn.addEventListener('click', () => {
-            setActiveTool('inspect', inspectToolBtn, 'help');
-            showToast('Kimin çizdiğini görmek için bir çizgiye dokun!', 'info');
+      if (role === "host") {
+        const initialPages = [{ id: "p1", title: "Sayfa 1", bgImage: "" }];
+        await setDoc(roomRef, {
+          code: state.roomCode,
+          hostUid: state.uid,
+          mode: "free",
+          started: false,
+          pages: initialPages,
+          activeDrawer: null,
+          game: { active: false, difficulty: "Kolay", durationMin: 3, prompt: "", endsAt: 0 },
+          createdAt: serverTimestamp()
         });
+      } else if (!snap.exists()) {
+        toast("Bu oda bulunamadı.");
+        return;
+      }
 
-        colorBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                colorBtns.forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                currentColor = btn.dataset.color;
-                customColorPicker.value = currentColor;
-                if (currentTool === 'eraser' || currentTool === 'inspect') {
-                    setActiveTool('brush', brushToolBtn, 'crosshair');
-                }
-            });
-        });
+      const playerRef = doc(db, "rooms", state.roomCode, "players", state.uid);
+      await setDoc(playerRef, {
+        uid: state.uid,
+        nickname: state.nickname,
+        color: state.userColor,
+        joinedAt: Date.now()
+      });
 
-        customColorPicker.addEventListener('input', (e) => {
-            currentColor = e.target.value;
-            colorBtns.forEach(b => b.classList.remove('active'));
-        });
+      el("waitingRoomCode").textContent = state.roomCode;
+      el("headerRoomCode").textContent = state.roomCode;
 
-        brushSizeSlider.addEventListener('input', (e) => {
-            currentSize = parseInt(e.target.value, 10);
-            brushSizeLabel.textContent = currentSize;
-        });
-
-        async function undoLastStroke() {
-            const myLast = [...allStrokes].reverse().find(s => s.userId === userId);
-            if (!myLast) {
-                showToast('Geri alınacak kendi çizgin yok.', 'info');
-                return;
-            }
-            if (db && currentUser && currentRoomCode) {
-                try {
-                    const ref = doc(db, 'artifacts', appId, 'public', 'data', getStrokeCollectionName(currentPageId), myLast.id);
-                    await deleteDoc(ref);
-                    showToast('Son çizgin geri alındı!', 'success');
-                } catch (err) {
-                    showToast('Geri alınamadı.', 'error');
-                }
-            } else {
-                allStrokes = allStrokes.filter(s => s.id !== myLast.id);
-                redrawAll();
-            }
-        }
-        // Resim Yükleme (Otomatik Küçültmeli ve Güvenli)
-        imageUploadInput.addEventListener('change', (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                const img = new Image();
-                img.onload = async () => {
-                    const maxDim = 700;
-                    let w = img.width, h = img.height;
-                    if (w > maxDim || h > maxDim) {
-                        const ratio = Math.min(maxDim / w, maxDim / h);
-                        w = Math.round(w * ratio);
-                        h = Math.round(h * ratio);
-                    }
-                    const tmp = document.createElement('canvas');
-                    tmp.width = w;
-                    tmp.height = h;
-                    const tCtx = tmp.getContext('2d');
-                    tCtx.fillStyle = '#ffffff';
-                    tCtx.fillRect(0, 0, w, h);
-                    tCtx.drawImage(img, 0, 0, w, h);
-                    const compressed = tmp.toDataURL('image/jpeg', 0.6);
-                    updateBgImage(compressed);
-                    if (db && currentUser && currentRoomCode) {
-                        try {
-                            const pageRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_pages`, currentPageId);
-                            await setDoc(pageRef, { bgImage: compressed }, { merge: true });
-                            showToast('Resim tuvale eklendi ve paylaşıldı!', 'success');
-                        } catch (err) {
-                            console.error('Resim paylaşım hatası:', err);
-                            showToast('Resim yalnızca senin ekranına eklendi (boyut sınırı).', 'info');
-                        }
-                    } else {
-                        showToast('Resim tuvale eklendi!', 'success');
-                    }
-                };
-                img.onerror = () => showToast('Seçilen resim dosyası okunamadı.', 'error');
-                img.src = ev.target.result;
-            };
-            reader.onerror = () => showToast('Dosya okuma hatası oluştu.', 'error');
-            reader.readAsDataURL(file);
-            e.target.value = '';
-        });
-
-        // Yeni Sayfa Ekle
-        addPageBtn.addEventListener('click', async () => {
-            const newId = `page_${Date.now()}`;
-            const newName = `Sayfa ${roomPages.length + 1}`;
-            const newPage = { id: newId, name: newName, order: roomPages.length + 1, bgImage: null, createdAt: Date.now() };
-            roomPages.push(newPage);
-            currentPageId = newId;
-            renderPageTabs();
-            updateBgImage(null);
-            if (db && currentUser && currentRoomCode) {
-                try {
-                    const pageRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_pages`, newId);
-                    await setDoc(pageRef, newPage);
-                    subscribeToPageStrokes(newId);
-                } catch (err) {
-                    console.error('Sayfa ekleme hatası:', err);
-                }
-            } else {
-                allStrokes = [];
-                redrawAll();
-            }
-            showToast(`${newName} oluşturuldu!`, 'success');
-        });
-
-        // İndir & Temizle
-        downloadBtn.addEventListener('click', () => {
-            const tmp = document.createElement('canvas');
-            tmp.width = canvas.width;
-            tmp.height = canvas.height;
-            const tCtx = tmp.getContext('2d');
-            tCtx.fillStyle = '#ffffff';
-            tCtx.fillRect(0, 0, tmp.width, tmp.height);
-            tCtx.drawImage(canvas, 0, 0);
-            const a = document.createElement('a');
-            a.download = `ortak-tuval-${currentRoomCode || 'cizim'}.png`;
-            a.href = tmp.toDataURL('image/png');
-            a.click();
-        });
-
-        clearCanvasBtn.addEventListener('click', () => clearConfirmModal.classList.remove('hidden'));
-        cancelClearBtn.addEventListener('click', () => clearConfirmModal.classList.add('hidden'));
-        confirmClearBtn.addEventListener('click', async () => {
-            clearConfirmModal.classList.add('hidden');
-            updateBgImage(null);
-            if (db && currentUser && currentRoomCode) {
-                try {
-                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', getStrokeCollectionName(currentPageId));
-                    const snap = await getDocs(colRef);
-                    await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
-                    const pageRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_pages`, currentPageId);
-                    await setDoc(pageRef, { bgImage: null }, { merge: true });
-                } catch (err) {
-                    console.error('Temizleme hatası:', err);
-                }
-            }
-            allStrokes = [];
-            redrawAll();
-            showToast('Sayfa temizlendi.', 'success');
-        });
-
-        // =========================================================
-        // LOBİ & PAYLAŞIM OLAYLARI
-        // =========================================================
-        randomNameBtn.addEventListener('click', () => {
-            nicknameInput.value = generateRandomName();
-        });
-
-        createRoomBtn.addEventListener('click', () => {
-            const name = validateNickname();
-            if (!name) return;
-            userNickname = name;
-            enterRoom(generateRoomCode(), 'host');
-        });
-
-        joinRoomBtn.addEventListener('click', () => {
-            const name = validateNickname();
-            if (!name) return;
-            const code = roomCodeInput.value.trim().toUpperCase();
-            if (code.length < 4) {
-                showToast('Geçerli bir oda kodu gir!', 'error');
-                roomCodeInput.focus();
-                return;
-            }
-            userNickname = name;
-            enterRoom(code, 'guest');
-        });
-
-        roomCodeInput.addEventListener('input', (e) => {
-            e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-        });
-        roomCodeInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') joinRoomBtn.click();
-        });
-
-        leaveRoomBtn.addEventListener('click', () => {
-            cleanupRoomListeners();
-            waitingRoomOverlay.classList.add('hidden');
-            lobbyOverlay.classList.remove('hidden');
-        });
-
-        waitingLeaveBtn.addEventListener('click', () => {
-            cleanupRoomListeners();
-            waitingRoomOverlay.classList.add('hidden');
-            lobbyOverlay.classList.remove('hidden');
-        });
-
-        waitingCopyCodeBtn.addEventListener('click', () => copyTextSafe(currentRoomCode, 'Oda kodu kopyalandı!'));
-        waitingShareLinkBtn.addEventListener('click', () => shareModal.classList.remove('hidden'));
-
-        function setRoomModeUI(mode) {
-            currentRoomMode = mode;
-            if (mode === 'free') {
-                modeFreeBtn.className = 'p-3 rounded-2xl border-2 border-indigo-500 bg-indigo-50 text-left transition active:scale-[0.98]';
-                modeGameBtn.className = 'p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-300 text-left transition active:scale-[0.98]';
-                enterCanvasBtnText.textContent = currentRoomRole === 'host' ? 'Ortak Tuvale Başla!' : 'Tuvale Katıl!';
-                switchModeLabel.textContent = 'Ortak Tuval';
-            } else {
-                modeFreeBtn.className = 'p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300 text-left transition active:scale-[0.98]';
-                modeGameBtn.className = 'p-3 rounded-2xl border-2 border-amber-500 bg-amber-50 text-left transition active:scale-[0.98]';
-                enterCanvasBtnText.textContent = currentRoomRole === 'host' ? 'Çizim Oyununa Başla!' : 'Oyuna Katıl!';
-                switchModeLabel.textContent = 'Çizim Oyunu';
-            }
+      const unsubRoom = onSnapshot(roomRef, (d) => {
+        if (!d.exists()) return;
+        const data = d.data();
+        state.hostUid = data.hostUid;
+        state.isHost = data.hostUid === state.uid;
+        state.mode = data.mode || "free";
+        state.started = Boolean(data.started);
+        state.pages = Array.isArray(data.pages) && data.pages.length ? data.pages : [{ id: "p1", title: "Sayfa 1", bgImage: "" }];
+        if (!state.pages.some((p) => p.id === state.activePageId)) {
+          state.activePageId = state.pages[0].id;
         }
 
-        async function syncRoomMeta(updates) {
-            if (!db || !currentUser || !currentRoomCode) return;
-            try {
-                const roomMetaRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_meta`, 'info');
-                await setDoc(roomMetaRef, { ...updates, updatedAt: Date.now() }, { merge: true });
-            } catch (err) {
-                console.error('Oda meta güncelleme hatası:', err);
-            }
+        const drawer = data.activeDrawer;
+        const badge = el("liveDrawerBadge");
+        if (drawer && drawer.uid !== state.uid) {
+          badge.textContent = `${drawer.nickname} çiziyor...`;
+          badge.style.background = drawer.color || "#0284c7";
+          badge.classList.remove("hidden");
+        } else {
+          badge.classList.add("hidden");
         }
 
-        modeFreeBtn.addEventListener('click', () => {
-            if (currentRoomRole !== 'host') {
-                showToast('Modu yalnızca Host değiştirebilir.', 'info');
-                return;
-            }
-            setRoomModeUI('free');
-            syncRoomMeta({ mode: 'free' });
-        });
-        modeGameBtn.addEventListener('click', () => {
-            if (currentRoomRole !== 'host') {
-                showToast('Modu yalnızca Host değiştirebilir.', 'info');
-                return;
-            }
-            setRoomModeUI('game');
-            syncRoomMeta({ mode: 'game' });
-        });
-
-        enterCanvasBtn.addEventListener('click', async () => {
-            if (currentRoomRole !== 'host') {
-                showToast('Oyunu/tuvali yalnızca Host başlatabilir.', 'info');
-                return;
-            }
-            waitingRoomOverlay.classList.add('hidden');
-            resizeCanvas();
-            await syncRoomMeta({ started: true, mode: currentRoomMode });
-            if (currentRoomMode === 'game') {
-                gameModal.classList.remove('hidden');
-                generateAIPrompt();
-            }
-        });
-
-        switchModeBtn.addEventListener('click', () => {
-            if (currentRoomMode === 'free') {
-                setRoomModeUI('game');
-                gameModal.classList.remove('hidden');
-                generateAIPrompt();
-                showToast('Çizim Oyunu moduna geçildi!', 'info');
-            } else {
-                setRoomModeUI('free');
-                clearInterval(gameTimerInterval);
-                activeGameBanner.classList.add('hidden');
-                activeGameBanner.classList.remove('flex');
-                gameModal.classList.add('hidden');
-                showToast('Ortak Tuval (serbest) moduna geçildi!', 'success');
-            }
-        });
-
-        roomCodeBadgeBtn.addEventListener('click', () => copyTextSafe(currentRoomCode, 'Oda kodu kopyalandı!'));
-        shareRoomBtn.addEventListener('click', () => shareModal.classList.remove('hidden'));
-        closeShareModalBtn.addEventListener('click', () => shareModal.classList.add('hidden'));
-        modalCopyCodeBtn.addEventListener('click', () => copyTextSafe(currentRoomCode, 'Oda kodu kopyalandı!'));
-        modalCopyLinkBtn.addEventListener('click', () => copyTextSafe(getInviteUrl(), 'Davet linki kopyalandı!'));
-        modalNativeShareBtn.addEventListener('click', async () => {
-            const invite = getInviteUrl();
-            if (navigator.share) {
-                try {
-                    await navigator.share({
-                        title: 'Ortak Tuval',
-                        text: `Hadi birlikte çizim yapalım! Oda Kodu: ${currentRoomCode}`,
-                        url: invite.startsWith('http') ? invite : undefined
-                    });
-                    return;
-                } catch (_) {}
-            }
-            copyTextSafe(invite, 'Paylaşım linki kopyalandı!');
-        });
-
-        // =========================================================
-        // AI ÇİZİM YARIŞMASI (OYUN MODU)
-        // =========================================================
-        openGameModalBtn.addEventListener('click', () => {
-            gameModal.classList.remove('hidden');
-            generateAIPrompt();
-        });
-        closeGameModalBtn.addEventListener('click', () => gameModal.classList.add('hidden'));
-
-        async function generateAIPrompt() {
-            rollPromptBtn.disabled = true;
-            rollPromptIcon.className = 'fa-solid fa-spinner fa-spin';
-            rollPromptText.textContent = 'Üretiliyor...';
-            gamePromptPreview.textContent = 'Yapay zeka düşünüyor...';
-
-            const diffLabel = selectedDifficulty === 'easy'
-                ? 'kolay (basit, tek veya iki nesneli, herkesin çizebileceği)'
-                : selectedDifficulty === 'medium'
-                ? 'orta (biraz detaylı, hareketli veya komik bir sahne)'
-                : 'zor (yaratıcı, birden fazla detay içeren fantastik bir sahne)';
-
-            try {
-                const apiKey = "";
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-                const res = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: [{
-                            parts: [{ text: `Bir çizim yarışması oyunu için Türkçe, eğlenceli, ${diffLabel} tek bir çizim konusu üret. Sadece konuyu yaz (en fazla 5-6 kelime). Tırnak, nokta veya açıklama ekleme.` }]
-                        }]
-                    })
-                });
-                const data = await res.json();
-                const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-                if (text) {
-                    gamePromptPreview.textContent = text.replace(/^["']|["'.]$/g, '');
-                } else {
-                    throw new Error('Boş yanıt');
-                }
-            } catch (_) {
-                const pool = gamePromptsByDifficulty[selectedDifficulty] || gamePromptsByDifficulty.easy;
-                gamePromptPreview.textContent = pool[Math.floor(Math.random() * pool.length)];
-            } finally {
-                rollPromptBtn.disabled = false;
-                rollPromptIcon.className = 'fa-solid fa-wand-magic-sparkles';
-                rollPromptText.textContent = 'AI Konu Ver';
-            }
+        if (data.game) {
+          state.game = data.game;
+          updateGameBanner();
         }
 
-        diffBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                diffBtns.forEach(b => b.className = 'diff-btn py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:border-amber-400 transition');
-                const d = btn.dataset.diff;
-                selectedDifficulty = d;
-                const activeCls = d === 'easy' ? 'border-emerald-500 bg-emerald-500' : d === 'medium' ? 'border-amber-500 bg-amber-500' : 'border-rose-500 bg-rose-500';
-                btn.className = `diff-btn py-2 rounded-xl border ${activeCls} text-white text-xs font-bold shadow-sm transition`;
-                gamePrompts = gamePromptsByDifficulty[d] || gamePromptsByDifficulty.easy;
-                generateAIPrompt();
-            });
-        });
+        syncModeUI();
+        renderPlayers();
+        renderTabs();
+        renderCanvas();
 
-        rollPromptBtn.addEventListener('click', () => {
-            generateAIPrompt();
-        });
-
-        durBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                durBtns.forEach(b => b.className = 'dur-btn py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:border-amber-400 transition');
-                btn.className = 'dur-btn py-2 rounded-xl border border-amber-500 bg-amber-500 text-white text-xs font-bold shadow-sm transition';
-                selectedGameDuration = parseInt(btn.dataset.minutes, 10);
-            });
-        });
-
-        function updateTimerDisplay() {
-            const m = String(Math.floor(gameRemainingSeconds / 60)).padStart(2, '0');
-            const s = String(gameRemainingSeconds % 60).padStart(2, '0');
-            gameTimerText.textContent = `${m}:${s}`;
+        if (state.started && appShell.classList.contains("hidden")) {
+          showScreen("app");
+        } else if (!state.started && !waitingScreen.classList.contains("hidden")) {
+          showScreen("waiting");
         }
+      });
 
-        startGameBtn.addEventListener('click', async () => {
-            activeGamePrompt = gamePromptPreview.textContent;
-            gameModal.classList.add('hidden');
-            activeGamePromptEl.textContent = activeGamePrompt;
-            activeGameBanner.classList.remove('hidden');
-            activeGameBanner.classList.add('flex');
+      const unsubPlayers = onSnapshot(collection(db, "rooms", state.roomCode, "players"), async (qs) => {
+        state.players = qs.docs.map((x) => x.data());
+        renderPlayers();
 
-            const myPageId = `game_${userId.slice(0, 6)}_${Date.now()}`;
-            const newPage = { id: myPageId, name: `🏆 ${userNickname || 'Oyuncu'}`, order: roomPages.length + 1, bgImage: null, createdAt: Date.now() };
-            roomPages.push(newPage);
-            currentPageId = myPageId;
-            renderPageTabs();
-            updateBgImage(null);
-            allStrokes = [];
-            redrawAll();
-
-            if (db && currentUser && currentRoomCode) {
-                try {
-                    const pageRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_pages`, myPageId);
-                    await setDoc(pageRef, newPage);
-                    subscribeToPageStrokes(myPageId);
-                } catch (err) {
-                    console.error('Oyun sayfası oluşturma hatası:', err);
-                }
-            }
-
-            // Süre sayacını başlat
-            clearInterval(gameTimerInterval);
-            gameRemainingSeconds = selectedGameDuration * 60;
-            updateTimerDisplay();
-            gameTimerInterval = setInterval(() => {
-                gameRemainingSeconds--;
-                updateTimerDisplay();
-                if (gameRemainingSeconds <= 0) {
-                    clearInterval(gameTimerInterval);
-                    evaluateDrawingWithAI();
-                }
-            }, 1000);
-
-            showToast(`Yarışma başladı! Konu: ${activeGamePrompt}`, 'success');
-        });
-
-        finishAndScoreBtn.addEventListener('click', () => {
-            clearInterval(gameTimerInterval);
-            evaluateDrawingWithAI();
-        });
-        closeResultModalBtn.addEventListener('click', () => resultModal.classList.add('hidden'));
-
-        async function evaluateDrawingWithAI() {
-            resultModal.classList.remove('hidden');
-            resultLoading.classList.remove('hidden');
-            resultContent.classList.add('hidden');
-            resultPromptLabel.textContent = `Konu: ${activeGamePrompt}`;
-
-            const tmp = document.createElement('canvas');
-            tmp.width = canvas.width;
-            tmp.height = canvas.height;
-            const tCtx = tmp.getContext('2d');
-            tCtx.fillStyle = '#ffffff';
-            tCtx.fillRect(0, 0, tmp.width, tmp.height);
-            tCtx.drawImage(canvas, 0, 0);
-            const base64Data = tmp.toDataURL('image/png').split(',')[1];
-
-            let score = Math.floor(Math.random() * 25) + 70;
-            let comment = `"${activeGamePrompt}" konusunu gerçekten eğlenceli çizmişsin!`;
-
-            try {
-                const apiKey = "";
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-                const res = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: [{
-                            role: 'user',
-                            parts: [
-                                { text: `Bu çizimi "${activeGamePrompt}" konusuna ne kadar uyduğuna ve yaratıcılığına göre 0-100 arası puanla. Sadece JSON döndür: {"score": 85, "comment": "Türkçe kısa ve eğlenceli yorum"}` },
-                                { inlineData: { mimeType: 'image/png', data: base64Data } }
-                            ]
-                        }],
-                        generationConfig: { responseMimeType: 'application/json' }
-                    })
-                });
-                const data = await res.json();
-                const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (text) {
-                    const parsed = JSON.parse(text);
-                    if (typeof parsed.score === 'number') score = parsed.score;
-                    if (parsed.comment) comment = parsed.comment;
-                }
-            } catch (_) {}
-
-            if (db && currentUser && currentRoomCode) {
-                try {
-                    const scoreRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_scores`, userId);
-                    await setDoc(scoreRef, { name: userNickname || 'Oyuncu', score, prompt: activeGamePrompt, updatedAt: Date.now() });
-                    const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_scores`));
-                    const scores = [];
-                    snap.forEach(d => scores.push(d.data()));
-                    scores.sort((a, b) => b.score - a.score);
-                    scoreboardList.innerHTML = scores.map((s, idx) => `
-                        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl text-xs font-bold">
-                            <span>${idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🎨'} ${s.name}</span>
-                            <span class="text-indigo-600">${s.score} puan</span>
-                        </div>
-                    `).join('');
-                } catch (_) {
-                    scoreboardList.innerHTML = '';
-                }
-            }
-
-            resultScore.textContent = score;
-            resultComment.textContent = comment;
-            resultLoading.classList.add('hidden');
-            resultContent.classList.remove('hidden');
-            activeGameBanner.classList.add('hidden');
-            activeGameBanner.classList.remove('flex');
+        // Auto transfer host if current host left
+        const hostStillHere = state.players.some((p) => p.uid === state.hostUid);
+        if (!hostStillHere && state.players.length > 0) {
+          const sorted = [...state.players].sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+          if (sorted[0].uid === state.uid) {
+            await updateDoc(roomRef, { hostUid: state.uid });
+          }
         }
+      });
 
-        // =========================================================
-        // ODA İÇİ GALERİ
-        // =========================================================
-        openGalleryModalBtn.addEventListener('click', async () => {
-            galleryModal.classList.remove('hidden');
-            await loadRoomGallery();
-        });
-        closeGalleryModalBtn.addEventListener('click', () => galleryModal.classList.add('hidden'));
-
-        async function loadRoomGallery() {
-            if (!db || !currentUser || !currentRoomCode) {
-                galleryGrid.innerHTML = '<p class="col-span-full text-center text-sm text-slate-400 py-10">Galeri için sunucu bağlantısı gerekiyor.</p>';
-                return;
-            }
-            try {
-                const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_gallery`));
-                const items = [];
-                snap.forEach(d => items.push({ id: d.id, ...d.data() }));
-                items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-                galleryCountLabel.textContent = `${items.length} çizim kayıtlı`;
-                if (items.length === 0) {
-                    galleryGrid.innerHTML = '<p class="col-span-full text-center text-sm text-slate-400 py-10">Bu odada henüz galeriye kaydedilmiş bir çizim yok.</p>';
-                    return;
-                }
-                galleryGrid.innerHTML = items.map(item => `
-                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2 flex flex-col gap-1.5">
-                        <img src="${item.imageData}" class="w-full h-24 object-contain bg-white rounded-xl border border-slate-100" alt="Kayıtlı Çizim" />
-                        <div class="flex items-center justify-between px-1">
-                            <span class="text-[11px] font-bold text-slate-700 truncate">${item.author || 'Anonim'}</span>
-                            <span class="text-[10px] text-slate-400">${item.pageName || 'Sayfa'}</span>
-                        </div>
-                    </div>
-                `).join('');
-            } catch (e) {
-                galleryGrid.innerHTML = '<p class="col-span-full text-center text-sm text-rose-500 py-10">Galeri yüklenemedi.</p>';
-            }
+      const unsubStrokes = onSnapshot(query(collection(db, "rooms", state.roomCode, "strokes"), orderBy("createdAt", "asc")), (qs) => {
+        const grouped = {};
+        for (const docSnap of qs.docs) {
+          const s = docSnap.data();
+          const pid = s.pageId || "p1";
+          if (!grouped[pid]) grouped[pid] = [];
+          grouped[pid].push(s);
         }
+        state.strokesByPage = grouped;
+        renderCanvas();
+      });
 
-        saveToGalleryBtn.addEventListener('click', async () => {
-            if (!db || !currentUser || !currentRoomCode) {
-                showToast('Kaydetmek için sunucuya bağlı olmalısın.', 'error');
-                return;
-            }
-            const tmp = document.createElement('canvas');
-            tmp.width = 480;
-            tmp.height = Math.round(480 * (canvas.height / (canvas.width || 1)));
-            const tCtx = tmp.getContext('2d');
-            tCtx.fillStyle = '#ffffff';
-            tCtx.fillRect(0, 0, tmp.width, tmp.height);
-            tCtx.drawImage(canvas, 0, 0, tmp.width, tmp.height);
-            const imageData = tmp.toDataURL('image/jpeg', 0.72);
-            const activePage = roomPages.find(p => p.id === currentPageId);
-            try {
-                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_gallery`), {
-                    imageData,
-                    author: userNickname || 'Anonim',
-                    pageName: activePage?.name || 'Sayfa',
-                    createdAt: Date.now()
-                });
-                showToast('Çizim oda galerisine kaydedildi!', 'success');
-                await loadRoomGallery();
-            } catch (err) {
-                showToast('Galeriye kaydedilemedi.', 'error');
-            }
-        });
+      state.unsubs.push(unsubRoom, unsubPlayers, unsubStrokes);
+      showScreen("waiting");
+    }
 
-        // URL'de ?room=XXXXX varsa otomatik doldur
-        function checkUrlInvite() {
-            try {
-                const params = new URLSearchParams(window.location.search);
-                const r = params.get('room');
-                if (r) {
-                    roomCodeInput.value = r.toUpperCase().slice(0, 6);
-                    invitedBadge.classList.remove('hidden');
-                }
-            } catch (_) {}
+    function updateGameBanner() {
+      const g = state.game;
+      const banner = el("gameBanner");
+      if (!g || !g.active) {
+        banner.classList.add("hidden");
+        if (state.timerInterval) clearInterval(state.timerInterval);
+        return;
+      }
+      banner.classList.remove("hidden");
+      el("gamePromptText").textContent = g.prompt || "-";
+      el("gameDiffBadge").textContent = g.difficulty || "Kolay";
+
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      const tick = () => {
+        const rem = Math.max(0, Math.floor((g.endsAt - Date.now()) / 1000));
+        const m = String(Math.floor(rem / 60)).padStart(2, "0");
+        const s = String(rem % 60).padStart(2, "0");
+        el("gameTimerText").textContent = `${m}:${s}`;
+        if (rem <= 0) {
+          clearInterval(state.timerInterval);
+          finishGameAndScore();
         }
+      };
+      tick();
+      state.timerInterval = setInterval(tick, 500);
+    }
 
-        // Başlangıç
-        window.addEventListener('load', () => {
-            checkUrlInvite();
-            initFirebase();
-            resizeCanvas();
+    function finishGameAndScore() {
+      if (!state.game.active) return;
+      state.game.active = false;
+      el("gameBanner").classList.add("hidden");
+
+      const totalStrokes = Object.values(state.strokesByPage).reduce((acc, arr) => acc + arr.length, 0);
+      const scores = state.players.map((p, i) => {
+        const base = Math.min(96, 62 + totalStrokes * 2 + ((p.uid.charCodeAt(0) + i * 7) % 24));
+        return { nickname: p.nickname, score: base };
+      }).sort((a, b) => b.score - a.score);
+
+      el("scoreSummaryText").textContent = scores.length
+        ? `Kazanan: ${scores[0].nickname} (${scores[0].score} puan)`
+        : "Yarışma tamamlandı.";
+
+      el("scoreList").innerHTML = scores.map((r, i) => `
+        <div class="player-item">
+          <span>#${i + 1} ${escapeHtml(r.nickname)}</span>
+          <strong>${r.score} / 100</strong>
+        </div>
+      `).join("");
+      el("scoreModal").classList.remove("hidden");
+    }
+
+    function getNormPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
+        y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height))
+      };
+    }
+
+    function findStrokeAt(norm) {
+      const strokes = state.strokesByPage[state.activePageId] || [];
+      for (let i = strokes.length - 1; i >= 0; i--) {
+        const s = strokes[i];
+        for (const pt of s.points || []) {
+          if (Math.hypot(pt.x - norm.x, pt.y - norm.y) < 0.03) return s;
+        }
+      }
+      return null;
+    }
+
+    canvas.addEventListener("pointerdown", async (e) => {
+      const norm = getNormPos(e);
+      if (state.tool === "inspect") {
+        const hit = findStrokeAt(norm);
+        const tip = el("strokeTooltip");
+        if (hit) {
+          tip.textContent = `Çizen: ${hit.authorName || "Bilinmiyor"}`;
+          tip.style.left = `${e.clientX + 12}px`;
+          tip.style.top = `${e.clientY + 12}px`;
+          tip.classList.remove("hidden");
+        } else {
+          tip.classList.add("hidden");
+        }
+        return;
+      }
+
+      state.drawing = true;
+      state.currentPoints = [norm];
+      canvas.setPointerCapture(e.pointerId);
+
+      if (state.roomCode) {
+        await updateDoc(doc(db, "rooms", state.roomCode), {
+          activeDrawer: { uid: state.uid, nickname: state.nickname, color: state.userColor }
         });
-    </script>
+      }
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      const norm = getNormPos(e);
+      if (!state.drawing) {
+        const hit = findStrokeAt(norm);
+        const tip = el("strokeTooltip");
+        if (hit) {
+          tip.textContent = `Çizen: ${hit.authorName || "Bilinmiyor"}`;
+          tip.style.left = `${e.clientX + 12}px`;
+          tip.style.top = `${e.clientY + 12}px`;
+          tip.classList.remove("hidden");
+        } else {
+          tip.classList.add("hidden");
+        }
+        return;
+      }
+      state.currentPoints.push(norm);
+      renderCanvas();
+      const rect = canvas.getBoundingClientRect();
+      drawStroke({
+        tool: state.tool,
+        color: state.color,
+        size: state.size,
+        points: state.currentPoints
+      }, rect.width, rect.height);
+    });
+
+    canvas.addEventListener("pointerup", async () => {
+      if (!state.drawing) return;
+      state.drawing = false;
+      const pts = state.currentPoints;
+      state.currentPoints = [];
+      if (!pts.length || !state.roomCode) return;
+
+      await addDoc(collection(db, "rooms", state.roomCode, "strokes"), {
+        pageId: state.activePageId,
+        authorUid: state.uid,
+        authorName: state.nickname,
+        tool: state.tool,
+        color: state.color,
+        size: state.size,
+        points: pts,
+        createdAt: Date.now()
+      });
+
+      await updateDoc(doc(db, "rooms", state.roomCode), { activeDrawer: null });
+    });
+
+    // Init Palette
+    COLORS.forEach((c, idx) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `swatch ${idx === 0 ? "active" : ""}`;
+      b.style.background = c;
+      b.onclick = () => {
+        state.color = c;
+        el("colorPicker").value = c;
+        document.querySelectorAll(".swatch").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+      };
+      el("palette").appendChild(b);
+    });
+
+    // Events
+    el("randomNameBtn").onclick = () => {
+      el("nicknameInput").value = RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
+    };
+    el("createRoomBtn").onclick = () => enterRoom(randomCode(), "host");
+    el("joinRoomBtn").onclick = () => {
+      const code = el("roomCodeInput").value.trim().toUpperCase();
+      if (!code) { toast("Oda kodunu yaz."); return; }
+      enterRoom(code, "guest");
+    };
+
+    el("copyCodeBtn").onclick = () => copySafe(state.roomCode, "Oda kodu");
+    el("copyInviteBtn").onclick = () => copySafe(getInviteUrl(state.roomCode), "Davet linki");
+    el("shareNativeBtn").onclick = async () => {
+      if (navigator.share) {
+        try { await navigator.share({ title: "Ortak Tuval", url: getInviteUrl(state.roomCode) }); return; } catch {}
+      }
+      copySafe(getInviteUrl(state.roomCode), "Davet linki");
+    };
+    el("headerRoomCodeBtn").onclick = () => copySafe(state.roomCode, "Oda kodu");
+    el("headerShareBtn").onclick = () => copySafe(getInviteUrl(state.roomCode), "Davet linki");
+
+    el("modeFreeBtn").onclick = async () => {
+      if (!state.isHost) return;
+      await updateDoc(doc(db, "rooms", state.roomCode), { mode: "free" });
+    };
+    el("modeGameBtn").onclick = async () => {
+      if (!state.isHost) return;
+      await updateDoc(doc(db, "rooms", state.roomCode), { mode: "game" });
+    };
+    el("switchModeBtn").onclick = async () => {
+      if (!state.isHost) { toast("Modu sadece Host değiştirebilir."); return; }
+      const next = state.mode === "free" ? "game" : "free";
+      await updateDoc(doc(db, "rooms", state.roomCode), { mode: next });
+    };
+
+    el("startSessionBtn").onclick = async () => {
+      if (!state.isHost) return;
+      await updateDoc(doc(db, "rooms", state.roomCode), { started: true });
+      if (state.mode === "game") {
+        pickPrompt();
+        el("gameModal").classList.remove("hidden");
+      }
+    };
+
+    el("backToWaitingBtn").onclick = async () => {
+      if (state.isHost) await updateDoc(doc(db, "rooms", state.roomCode), { started: false });
+      showScreen("waiting");
+    };
+
+    async function leaveRoom() {
+      if (state.roomCode && state.uid) {
+        try { await deleteDoc(doc(db, "rooms", state.roomCode, "players", state.uid)); } catch {}
+      }
+      cleanupListeners();
+      state.roomCode = "";
+      showScreen("lobby");
+    }
+    el("leaveWaitingBtn").onclick = leaveRoom;
+    el("exitRoomBtn").onclick = leaveRoom;
+
+    document.querySelectorAll(".tool-btn").forEach((b) => {
+      b.onclick = () => {
+        state.tool = b.dataset.tool;
+        document.querySelectorAll(".tool-btn").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+      };
+    });
+
+    el("colorPicker").oninput = (e) => { state.color = e.target.value; };
+    el("sizeSlider").oninput = (e) => {
+      state.size = Number(e.target.value);
+      el("sizeLabel").textContent = `${state.size}px`;
+    };
+
+    el("uploadImgBtn").onclick = () => el("imgInput").click();
+    el("imgInput").onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = async () => {
+          const c = document.createElement("canvas");
+          const maxDim = 640;
+          const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+          c.width = Math.round(img.width * ratio);
+          c.height = Math.round(img.height * ratio);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          const dataUrl = c.toDataURL("image/jpeg", 0.65);
+          state.pages = state.pages.map((p) => p.id === state.activePageId ? { ...p, bgImage: dataUrl } : p);
+          renderCanvas();
+          if (state.roomCode) await updateDoc(doc(db, "rooms", state.roomCode), { pages: state.pages });
+          toast("Resim tuvale eklendi.");
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    el("saveGalleryBtn").onclick = async () => {
+      if (!state.roomCode) return;
+      const thumb = canvas.toDataURL("image/jpeg", 0.55);
+      await addDoc(collection(db, "rooms", state.roomCode, "gallery"), {
+        authorName: state.nickname,
+        image: thumb,
+        createdAt: Date.now()
+      });
+      toast("Bu odanın galerisine kaydedildi.");
+    };
+
+    el("openGalleryBtn").onclick = async () => {
+      el("galleryModal").classList.remove("hidden");
+      const grid = el("galleryGrid");
+      grid.innerHTML = "Yükleniyor...";
+      const snap = await getDocsSafeGallery();
+      grid.innerHTML = snap.length ? "" : "<p>Bu odada henüz kayıtlı çizim yok.</p>";
+      for (const item of snap) {
+        const div = document.createElement("div");
+        div.className = "gallery-item";
+        div.innerHTML = `<img src="${item.image}" alt="" /><div class="meta">${escapeHtml(item.authorName || "")}</div>`;
+        grid.appendChild(div);
+      }
+    };
+
+    async function getDocsSafeGallery() {
+      const { getDocs } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+      const qs = await getDocs(query(collection(db, "rooms", state.roomCode, "gallery"), orderBy("createdAt", "desc")));
+      return qs.docs.map((d) => d.data());
+    }
+
+    el("closeGalleryModalBtn").onclick = () => el("galleryModal").classList.add("hidden");
+
+    function pickPrompt() {
+      const diff = el("diffSelect").value;
+      const list = PROMPTS[diff] || PROMPTS.Kolay;
+      el("promptInput").value = list[Math.floor(Math.random() * list.length)];
+    }
+
+    el("openGameBtn").onclick = () => { pickPrompt(); el("gameModal").classList.remove("hidden"); };
+    el("closeGameModalBtn").onclick = () => el("gameModal").classList.add("hidden");
+    el("generatePromptBtn").onclick = pickPrompt;
+    el("startGameModalBtn").onclick = async () => {
+      const diff = el("diffSelect").value;
+      const min = Number(el("durationSelect").value) || 3;
+      const prompt = el("promptInput").value || "Serbest Çizim";
+      const game = { active: true, difficulty: diff, durationMin: min, prompt, endsAt: Date.now() + min * 60000 };
+      el("gameModal").classList.add("hidden");
+      if (state.roomCode) await updateDoc(doc(db, "rooms", state.roomCode), { mode: "game", game });
+    };
+
+    el("finishGameBtn").onclick = finishGameAndScore;
+    el("closeScoreModalBtn").onclick = () => el("scoreModal").classList.add("hidden");
+
+    el("clearCanvasBtn").onclick = async () => {
+      state.strokesByPage[state.activePageId] = [];
+      renderCanvas();
+      if (!state.roomCode) return;
+      const { getDocs } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+      const qs = await getDocs(collection(db, "rooms", state.roomCode, "strokes"));
+      for (const d of qs.docs) {
+        if (d.data().pageId === state.activePageId) await deleteDoc(d.ref);
+      }
+    };
+
+    el("downloadBtn").onclick = () => {
+      const a = document.createElement("a");
+      a.download = `ortak-tuval-${state.roomCode || "cizim"}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    };
+
+    window.addEventListener("resize", resizeCanvas);
+
+    // Saved nickname & invite param
+    const savedNick = localStorage.getItem("ortak_tuval_nick");
+    if (savedNick) el("nicknameInput").value = savedNick;
+    const inviteCode = new URLSearchParams(window.location.search).get("room");
+    if (inviteCode) {
+      el("roomCodeInput").value = inviteCode.toUpperCase();
+      el("inviteBanner").textContent = `Davet edildin! Oda kodu: ${inviteCode.toUpperCase()} — İsmini gir ve Odaya Katıl.`;
+      el("inviteBanner").classList.remove("hidden");
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        state.uid = user.uid;
+        el("connBadge").textContent = "Firebase Bağlı";
+        el("connBadge").className = "badge ok";
+      }
+    });
+
+    signInAnonymously(auth).catch(() => {
+      el("connBadge").textContent = "Auth Kontrol Et";
+      el("connBadge").className = "badge warn";
+    });
+  </script>
 </body>
 </html>
