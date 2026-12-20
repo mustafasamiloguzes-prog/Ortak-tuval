@@ -591,7 +591,15 @@
 
         // Firebase Ayarları (Ortam değişkenlerinden)
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "AIzaSyBRVFJqcWORNjfegH231pYfF1_3a-uH1K8",
+            authDomain: "ortaktuval-c2bdd.firebaseapp.com",
+            projectId: "ortaktuval-c2bdd",
+            storageBucket: "ortaktuval-c2bdd.firebasestorage.app",
+            messagingSenderId: "1038460856933",
+            appId: "1:1038460856933:web:5813c93c19858b4608b48c",
+            measurementId: "G-4T4ZXXLZ2G"
+        };
 
         let db = null;
         let auth = null;
