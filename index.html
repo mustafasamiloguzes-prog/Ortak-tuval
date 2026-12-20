@@ -852,7 +852,9 @@
                     connectionStatusText.textContent = 'Canlı Senkron';
                 } catch (err) {
                     console.error('Oda abonelik hatası:', err);
-                    connectionStatusText.textContent = 'Yerel Mod';
+                    const errCode = err?.code || err?.message || 'bilinmeyen';
+                    connectionStatusText.textContent = 'Hata: ' + errCode;
+                    showToast('Firebase Oda Hatası: ' + errCode, 'error');
                 }
             }
             const roleLabel = currentRoomRole === 'host' ? 'Host (Kurucu)' : 'Guest (Misafir)';
@@ -1108,7 +1110,8 @@
                 lobbyStatusText.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-500"></i> Gerçek zamanlı sunucu hazır!';
             } catch (err) {
                 console.error('Firebase başlatma hatası:', err);
-                lobbyStatusText.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Bağlantı kısıtlı, yerel modda çalışıyor.';
+                const errCode = err?.code || err?.message || 'bilinmeyen';
+                lobbyStatusText.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Hata: ${errCode}`;
             }
         }
 
@@ -1947,6 +1950,69 @@
             }
             copyTextSafe(invite, 'Paylaşım linki kopyalandı!');
         });
+
+        // Oyun Modalı, Zorluk, Süre ve Sayaç Kontrolleri
+        function updateTimerDisplay() {
+            const safeSec = Math.max(0, gameRemainingSeconds);
+            const m = String(Math.floor(safeSec / 60)).padStart(2, '0');
+            const s = String(safeSec % 60).padStart(2, '0');
+            gameTimerText.textContent = `${m}:${s}`;
+        }
+
+        function generateAIPrompt() {
+            const list = gamePromptsByDifficulty[selectedDifficulty] || gamePromptsByDifficulty.easy;
+            const currentText = gamePromptPreview.textContent;
+            const pool = list.length > 1 ? list.filter(p => p !== currentText) : list;
+            const picked = pool[Math.floor(Math.random() * pool.length)];
+            gamePromptPreview.textContent = picked;
+        }
+
+        openGameModalBtn.addEventListener('click', () => {
+            if (!gamePromptPreview.textContent || gamePromptPreview.textContent.trim() === '-') {
+                generateAIPrompt();
+            }
+            gameModal.classList.remove('hidden');
+        });
+        closeGameModalBtn.addEventListener('click', () => gameModal.classList.add('hidden'));
+
+        rollPromptBtn.addEventListener('click', () => {
+            rollPromptIcon.classList.add('fa-spin');
+            rollPromptText.textContent = 'Seçiliyor...';
+            setTimeout(() => {
+                generateAIPrompt();
+                rollPromptIcon.classList.remove('fa-spin');
+                rollPromptText.textContent = 'AI Konu Ver';
+            }, 250);
+        });
+
+        diffBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedDifficulty = btn.dataset.diff || 'easy';
+                gamePrompts = gamePromptsByDifficulty[selectedDifficulty] || gamePromptsByDifficulty.easy;
+                diffBtns.forEach(b => {
+                    b.className = 'diff-btn py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:border-amber-400 transition';
+                });
+                if (selectedDifficulty === 'easy') {
+                    btn.className = 'diff-btn py-2 rounded-xl border border-emerald-500 bg-emerald-500 text-white text-xs font-bold shadow-sm transition';
+                } else if (selectedDifficulty === 'medium') {
+                    btn.className = 'diff-btn py-2 rounded-xl border border-amber-500 bg-amber-500 text-white text-xs font-bold shadow-sm transition';
+                } else {
+                    btn.className = 'diff-btn py-2 rounded-xl border border-rose-500 bg-rose-500 text-white text-xs font-bold shadow-sm transition';
+                }
+                generateAIPrompt();
+            });
+        });
+
+        durBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedGameDuration = parseInt(btn.dataset.minutes, 10) || 3;
+                durBtns.forEach(b => {
+                    b.className = 'dur-btn py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:border-amber-400 transition';
+                });
+                btn.className = 'dur-btn py-2 rounded-xl border border-amber-500 bg-amber-500 text-white text-xs font-bold shadow-sm transition';
+            });
+        });
+
         async function enterGameRound(roundId, promptText, durationMin) {
             activeGameRoundId = roundId;
             activeGamePrompt = promptText;
